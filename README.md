@@ -26,10 +26,12 @@ pr_score -C ~/code/app --json main..HEAD
 pr_score --max-complexity 10 --min-clarity 0.6   # exit 1 when over budget (CI gate)
 ```
 
-```
-PR complexity: 8.55 (moderate)   clarity: min 0.45 / avg 0.88   effective lines: 589.1 of 684 raw
+Output for the last 12 commits of [rack](https://github.com/rack/rack):
 
-  07de23cdef load  7.75  clarity 0.80  eff  165.3  (novel 165, moved 6, subst 0, rep 0, noise 0)  Use a RFC 9110-based parser…
+```
+PR complexity: 8.33 (moderate)   clarity: min 0.45 / avg 0.94   effective lines: 494.1 of 684 raw
+
+  07de23cdef load  7.59  clarity 0.95  eff  147.2  (novel 146, moved 6, subst 0, rep 19, noise 0)  Use a RFC 9110-based parser…
   b432304e8d load  5.39  clarity 0.45  eff   41.0  (novel 41, moved 0, subst 0, rep 0, noise 0)  Update security-triage and…
   ...
 Suggestions:
@@ -44,7 +46,7 @@ Exit codes: `0` ok, `1` a threshold was exceeded, `2` git/usage error.
 require "pr_score"
 
 report = PrScore.score("main..HEAD", repo: "~/code/app")
-report.complexity   # => 8.55
+report.complexity   # => 8.33
 report.grade        # => :moderate
 report.clarity_min  # => 0.45
 report.suggestions  # => ["… consider splitting it", …]
