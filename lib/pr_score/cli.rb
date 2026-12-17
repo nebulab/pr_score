@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require "json"
+require "optparse"
+
+module PrScore
+  class CLI
+    def initialize(argv, out: $stdout, err: $stderr)
+      @argv = argv.dup
+      @out = out
+      @err = err
+      @options = { repo: Dir.pwd, format: :text, max_complexity: nil, min_clarity: nil }
+    end
+
+    def run
+      revs = parser.parse(@argv)
+      revs = ["#{default_base}..HEAD"] if revs.empty?
+      report = PrScore.score(revs, repo: @options[:repo])
+
+      @options[:format] == :json ? @out.puts(JSON.pretty_generate(report.to_h)) : print_text(report)
+      exit_code(report)
+    rescue Git::Error, OptionParser::ParseError => e
+      @err.puts "pr_score: #{e.message}"
+      2
+    end
+
+    private
+
+    def parser
+      OptionParser.new do |o|
+        o.banner = "Usage: pr_score [options] [REV... | BASE..HEAD]   (default: main..HEAD)"
+        o.on("-C", "--repo PATH", "Repository path (default: current directory)") { @options[:repo] = _1 }
+        o.on("--json", "Print the report as JSON") { @options[:format] = :json }
+        o.on("--max-complexity N", Float, "Exit 1 if PR complexity is above N") { @options[:max_complexity] = _1 }
+        o.on("--min-clarity N", Float, "Exit 1 if any commit's clarity is below N (0..1)") { @options[:min_clarity] = _1 }
+        o.on("-v", "--version") do
+          @out.puts VERSION
+          exit 0
+        end
+      end
+    end
+
+    def default_base
+      %w[main master].find do |b|
+        Git.resolve(b, @options[:repo])
+      rescue Git::Error
+        false
+      end || raise(Git::Error, "no main/master branch found; pass a range like base..HEAD")
+    end
+
+    def exit_code(report)
+      return 1 if @options[:max_complexity] && report.complexity > @options[:max_complexity]
+      return 1 if @options[:min_clarity] && report.clarity_min < @options[:min_clarity]
+
+      0
+    end
+
+    def print_text(report)
+      @out.puts "PR complexity: #{report.complexity} (#{report.grade})   " \
+                "clarity: min #{report.clarity_min} / avg #{report.clarity_avg}   " \
+                "effective lines: #{report.effective_size} of #{report.raw_lines} raw"
+      @out.puts
+      report.commit_scores.each do |cs|
+        a = cs.analysis
+        @out.puts format("  %-10s load %5.2f  clarity %.2f  eff %6.1f  (novel %d, moved %d, subst %d, rep %d, noise %d)  %s",
+                         cs.commit.short_sha, cs.load, cs.clarity, cs.effective_size,
+                         a.novel_lines, a.moved_lines, a.substituted_lines, a.repeated_lines, a.noise_lines, cs.commit.subject)
+        a.substitutions.first(3).each { |edit, n| @out.puts "               ↳ #{n}× #{edit}" }
+      end
+      return if report.suggestions.empty?
+
+      @out.puts
+      @out.puts "Suggestions:"
+      report.suggestions.each { @out.puts "  - #{_1}" }
+    end
+  end
+end

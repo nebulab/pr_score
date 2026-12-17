@@ -1,0 +1,63 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class ReportTest < Minitest::Test
+  include DiffBuilders
+
+  def novel(n, file = "app/models/a.rb") = unified(file, [], (1..n).map { "x#{_1} = compute_#{_1}(#{_1 * 3}, #{file.inspect})" })
+
+  def test_big_mechanical_commit_is_easier_than_small_novel_one
+    dels = (1..300).map { "OldName.call(#{_1})" }
+    adds = (1..300).map { "NewName.call(#{_1})" }
+    mechanical = PrScore::CommitScore.new(commit_for(unified("lib/a.rb", dels, adds)))
+    logic = PrScore::CommitScore.new(commit_for(novel(40)))
+
+    assert_operator mechanical.load, :<, logic.load
+  end
+
+  def test_split_pr_is_easier_than_one_big_commit
+    one = PrScore::Report.new([commit_for(novel(120))])
+    split = PrScore::Report.new(Array.new(3) { commit_for(novel(40)) })
+
+    assert_operator split.complexity, :<, one.complexity
+  end
+
+  def test_spread_increases_load
+    narrow = PrScore::CommitScore.new(commit_for(novel(30)))
+    wide = PrScore::CommitScore.new(commit_for(%w[app/models lib/x config spec/y].map { novel(8, "#{_1}/f.rb") }.join))
+
+    assert_equal 4, wide.spread
+    assert_operator wide.load, :>, narrow.load
+  end
+
+  def test_mixed_mechanical_flag_and_suggestion
+    dels = (1..40).map { "OldName.call(#{_1})" }
+    adds = (1..40).map { "NewName.call(#{_1})" }
+    diff = unified("lib/a.rb", dels, adds) + novel(30, "lib/b.rb")
+    report = PrScore::Report.new([commit_for(diff, body: "Rename and fix.")])
+
+    assert_includes report.commit_scores.first.flags, :mixed_mechanical
+    assert(report.suggestions.any? { _1.include?("mixes mechanical edits") })
+  end
+
+  def test_grade_and_to_h
+    report = PrScore::Report.new([commit_for(novel(3))])
+    assert_equal :trivial, report.grade
+    h = report.to_h
+    assert_equal %i[complexity grade clarity effective_size raw_lines commits suggestions], h.keys
+  end
+
+  def test_empty
+    report = PrScore::Report.new([])
+    assert_equal 0.0, report.complexity
+    assert_equal :trivial, report.grade
+  end
+
+  def test_config_is_respected
+    config = PrScore::Config.new
+    config.body_required_above = 1
+    report = PrScore::Report.new([commit_for(novel(5))], config: config)
+    assert_equal 0.65, report.clarity_min
+  end
+end

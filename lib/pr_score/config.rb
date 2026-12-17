@@ -1,0 +1,45 @@
+# frozen_string_literal: true
+
+module PrScore
+  # All tunable thresholds and weights in one place.
+  class Config
+    attr_accessor :noise_patterns, :moved_line_weight, :cluster_cost, :min_cluster_size,
+                  :subject_max_length, :vague_subjects, :body_required_above,
+                  :body_wrap_at, :spread_weight, :other_commits_weight, :grades
+
+    def initialize
+      @noise_patterns = [
+        /(\A|\/)(Gemfile|yarn|pnpm-lock|package-lock|composer|Cargo|poetry)\.lock\z/,
+        /\.lock\z/,
+        %r{(\A|/)db/(schema\.rb|structure\.sql)\z},
+        /__snapshots__\//,
+        /\.snap\z/,
+        %r{(\A|/)vendor/},
+        %r{(\A|/)node_modules/},
+        /\.min\.(js|css)\z/,
+        /\.svg\z/
+      ]
+      @moved_line_weight = 0.05
+      @cluster_cost = 2
+      @min_cluster_size = 3
+
+      @subject_max_length = 72
+      @vague_subjects = /\A(fix(es|ed)?|update[sd]?|wip|changes?|misc|stuff|tweaks?|cleanup|refactor|minor|tmp|temp|\.+)\s*[.!]*\z/i
+      @body_required_above = 30
+      @body_wrap_at = 72
+
+      @spread_weight = 0.15
+      @other_commits_weight = 0.3
+      # Upper bounds (exclusive) of PR complexity for each grade.
+      @grades = { trivial: 3, easy: 6, moderate: 9, hard: 12, very_hard: Float::INFINITY }
+    end
+  end
+
+  class << self
+    def config = (@config ||= Config.new)
+
+    def configure = yield(config)
+
+    def reset_config! = (@config = Config.new)
+  end
+end
