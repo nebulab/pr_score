@@ -40,12 +40,12 @@ Output for a merged PR of [Opal](https://github.com/opal/opal/pull/2793), shorte
 missing description is expected:
 
 ```
-PR complexity: 7.54 (moderate)   clarity: min 0.95 / avg 0.96   effective lines: 199.25 of 1057 raw
+PR complexity: 7.54 (moderate)   clarity: min 1.0 / avg 1.0   effective lines: 199.25 of 1057 raw
 Final diff: load 8.07   effective lines: 185.25
 Title and description: clarity 0.65
 
-  2d39f2a9dd load  5.13  clarity 0.95  eff   34.0  (novel 34, moved 0, subst 0, rep 0, noise 774)  Make bin/setup work…
-  7496853425 load  7.41  clarity 0.95  eff  147.2  (novel 140, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
+  2d39f2a9dd load  5.13  clarity 1.00  eff   34.0  (novel 34, moved 0, subst 0, rep 0, noise 774)  Make bin/setup work…
+  7496853425 load  7.41  clarity 1.00  eff  147.2  (novel 140, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
   ...
 Suggestions:
   - Title and description: Effective change is 185 lines but there is no body explaining why
@@ -62,12 +62,12 @@ require "pr_score"
 
 commit = PrScore.commit("abc123", repo: "~/code/app")
 commit.load         # => 5.13
-commit.clarity      # => 0.95
+commit.clarity      # => 1.0
 
 report = PrScore.score("main..HEAD", repo: "~/code/app", title: "Add retry", description: "Stripe times out.")
 report.complexity       # => 7.54, the total for the list of commits
 report.grade            # => :moderate
-report.clarity_min      # => 0.95
+report.clarity_min      # => 1.0
 report.final_diff.load  # => 8.07
 report.message.clarity  # => 1.0, for the title and description
 report.suggestions      # => ["… consider splitting it", …]
@@ -149,13 +149,12 @@ stripped first, and trailing refs like `(#2597)` don't count toward subject leng
 | subject > 72 chars | 0.15 |
 | not imperative (`Added`, `Fixing`) | 0.1 |
 | trailing period | 0.05 |
-| body lines > 72 chars (URLs, code and quotes exempt) | 0.05 |
 
 Reported as `min` (the worst commit) and `avg`, and kept separate from complexity so a
 well-written monster PR doesn't look fine.
 
 The PR title and description get the same checks, as if they were the subject and body of one
-commit with the final diff. Line wrapping is not checked there. Their clarity is separate too.
+commit with the final diff. Their clarity is separate too.
 
 ### Flags
 

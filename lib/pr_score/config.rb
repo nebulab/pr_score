@@ -5,7 +5,7 @@ module PrScore
   class Config
     attr_accessor :noise_patterns, :moved_line_weight, :cluster_cost, :min_cluster_size,
                   :subject_max_length, :vague_subjects, :body_required_above,
-                  :body_wrap_at, :spread_weight, :other_commits_weight, :undone_work_below, :grades
+                  :spread_weight, :other_commits_weight, :undone_work_below, :grades
 
     def initialize
       @noise_patterns = [
@@ -26,7 +26,6 @@ module PrScore
       @subject_max_length = 72
       @vague_subjects = /\A(fix(es|ed)?|update[sd]?|wip|changes?|misc|stuff|tweaks?|cleanup|refactor|minor|tmp|temp|\.+)\s*[.!]*\z/i
       @body_required_above = 30
-      @body_wrap_at = 72
 
       @spread_weight = 0.15
       @other_commits_weight = 0.3

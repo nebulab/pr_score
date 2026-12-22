@@ -25,7 +25,7 @@ module PrScore
       return unless @title
 
       @message ||= MessageCheck.new(subject: @title, body: @description,
-                                    effective_size: (final_diff || self).effective_size, config: unwrapped_config)
+                                    effective_size: (final_diff || self).effective_size, config: @config)
     end
 
     # Weights are summed in linear space and the log is applied once, so a single-commit
@@ -93,8 +93,5 @@ module PrScore
 
       final_diff.effective_size < effective_size * @config.undone_work_below
     end
-
-    # Descriptions are written in web forms, where nobody wraps lines by hand.
-    def unwrapped_config = @config.dup.tap { _1.body_wrap_at = Float::INFINITY }
   end
 end

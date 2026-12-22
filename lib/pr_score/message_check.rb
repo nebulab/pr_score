@@ -36,9 +36,6 @@ module PrScore
         check(:missing_body, 0.35,
               "Effective change is #{@effective_size.round} lines but there is no body explaining why") do
           @effective_size > @config.body_required_above && @body.strip.empty?
-        end,
-        check(:body_not_wrapped, 0.05, "Body has lines longer than #{@config.body_wrap_at} chars") do
-          @body.each_line.any? { |l| l.chomp.size > @config.body_wrap_at && !l.match?(%r{https?://|\A\s{4}|\A\s*[|>]}) }
         end
       ].compact
     end

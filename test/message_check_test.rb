@@ -40,11 +40,8 @@ class MessageCheckTest < Minitest::Test
     assert_includes codes("fixup! Add retry to the webhook"), :fixup
   end
 
-  def test_body_wrap_ignores_urls_and_code
-    long = "word " * 20
-    assert_includes codes("Add a thing here", body: long), :body_not_wrapped
-    refute_includes codes("Add a thing here", body: "See https://example.com/#{'a' * 80}"), :body_not_wrapped
-    refute_includes codes("Add a thing here", body: "    #{'code ' * 20}"), :body_not_wrapped
+  def test_long_body_lines_are_fine
+    assert_empty codes("Add a thing here", body: "word " * 20)
   end
 
   def test_clarity_score
