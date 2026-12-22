@@ -59,7 +59,7 @@ class GitCliTest < Minitest::Test
       build_feature_branch(repo)
       out = StringIO.new
       PrScore::CLI.new(["-C", repo.dir], out: out).run
-      assert_match(/PR complexity: [\d.]+ \(\w+\)/, out.string)
+      assert_match(/PR complexity: [\d.]+ \(\w+, good is below 6\)   clarity: min [\d.]+ \/ avg [\d.]+ \(best is 1\)/, out.string)
       assert_match(/1\d?× find_by → find_by!|60× find_by → find_by!/, out.string)
       assert_match(/Suggestions:/, out.string)
     end

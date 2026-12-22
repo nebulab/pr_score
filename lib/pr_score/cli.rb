@@ -91,6 +91,12 @@ module PrScore
           @out.puts VERSION
           exit 0
         end
+        o.separator ""
+        o.separator "How to read the scores:"
+        o.separator "    complexity, load   effort to review a PR, or one commit. Lower is better."
+        o.separator "                       below 6 good, 6 to 9 acceptable, 9 or more: split it if you can"
+        o.separator "    clarity            quality of the messages, from 0 to 1. Higher is better."
+        o.separator "                       1 no problems, 0.8 or more small ones, below 0.8 rewrite the message"
       end
     end
 
@@ -111,8 +117,8 @@ module PrScore
     end
 
     def print_text(report)
-      @out.puts "PR complexity: #{report.complexity} (#{report.grade})   " \
-                "clarity: min #{report.clarity_min} / avg #{report.clarity_avg}   " \
+      @out.puts "PR complexity: #{report.complexity} (#{report.grade}, good is below #{PrScore.config.grades[:easy]})   " \
+                "clarity: min #{report.clarity_min} / avg #{report.clarity_avg} (best is 1)   " \
                 "effective lines: #{report.effective_size} of #{report.raw_lines} raw"
       if (final = report.final_diff)
         @out.puts "Final diff: load #{final.load}   effective lines: #{final.effective_size}"

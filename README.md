@@ -10,6 +10,22 @@ Raw line counts lie: a 600-line rename is easier to review than 40 lines of new 
 `pr_score` first computes an **effective size**, the amount of *distinct* change a reviewer
 has to reason about, and builds every other score on top of it.
 
+## What is a good score
+
+| Score | What it measures | Better when | Good | Acceptable | Act on it |
+|---|---|---|---|---|---|
+| complexity | effort to review the whole PR | **lower** | below 6 | 6 to 9 | 9 or more: split the PR, or its biggest commit |
+| load | effort to review one commit, or the final diff | **lower** | below 6 | 6 to 9 | 9 or more: split the commit |
+| clarity | how well a message explains the change, 0 to 1 | **higher** | 1 | 0.8 or more | below 0.8: rewrite the message |
+
+To give an idea: among the latest merged PRs, 54 of 60 in Rails and 56 of 80 in Opal have a
+complexity below 6. Only 7 of those 140 reach 9.
+
+Each point of complexity is about twice the work, so 9 is roughly eight times 6. One line of
+new code scores 1, 30 lines about 5, 60 lines about 6, 500 lines about 9.
+
+These are starting points, not rules. A PR of 9 can be fine when the change can't be split.
+
 ## Install
 
 ```fish
@@ -43,7 +59,7 @@ Output for a merged PR of [Opal](https://github.com/opal/opal/pull/2793), shorte
 missing description is expected:
 
 ```
-PR complexity: 7.54 (moderate)   clarity: min 1.0 / avg 1.0   effective lines: 199.25 of 1057 raw
+PR complexity: 7.54 (moderate, good is below 6)   clarity: min 1.0 / avg 1.0 (best is 1)   effective lines: 199.25 of 1057 raw
 Final diff: load 8.07   effective lines: 185.25
 Title and description: clarity 0.65
 
