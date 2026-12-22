@@ -45,6 +45,8 @@ module PrScore
 
     def clarity = [1.0 - issues.sum(&:weight), 0.0].max.round(2)
 
+    def to_h = { clarity: clarity, message_issues: issues.map { { code: _1.code, message: _1.message } } }
+
     private
 
     # Subject without conventional-commit or ticket prefixes.
