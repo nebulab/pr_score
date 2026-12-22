@@ -10,14 +10,21 @@ require_relative "pr_score/commit"
 require_relative "pr_score/report"
 require_relative "pr_score/git"
 
-# Scores a list of commits for review complexity and message clarity.
+# Scores commits, and lists of commits such as a PR, for review complexity and message clarity.
 #
-#   report = PrScore.score("main..HEAD", repo: "path/to/repo")
-#   report.complexity # => 7.4
-#   report.grade      # => :moderate
+#   PrScore.commit("abc123").load                  # => 5.4
+#   PrScore.score("main..HEAD").complexity         # => 7.4
+#
+# Without a repository, build the same objects from your own data: see Commit and Report.
 module PrScore
   def self.load_for(weight) = Math.log2(1 + weight).round(2)
 
+  # The score of one commit of a git repository.
+  def self.commit(rev, repo: Dir.pwd, config: self.config)
+    CommitScore.new(Git.load(rev, repo: repo).first, config: config)
+  end
+
+  # The score of a list of commits of a git repository.
   def self.score(revs, repo: Dir.pwd, config: self.config)
     Report.new(Git.load(revs, repo: repo), config: config)
   end

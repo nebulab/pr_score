@@ -5,6 +5,16 @@ require_relative "test_helper"
 class GitTest < Minitest::Test
   include TestRepo
 
+  def test_score_one_commit
+    with_repo do |repo|
+      repo.write("a.rb", "x = 1\n")
+      score = PrScore.commit(repo.commit("Add first file"), repo: repo.dir)
+
+      assert_equal "Add first file", score.commit.subject
+      assert_equal 1.0, score.load
+    end
+  end
+
   def test_user_git_config_does_not_change_the_score
     with_repo do |repo|
       repo.write("Gemfile.lock", (1..50).map { "gem #{_1}" }.join("\n"))
