@@ -30,9 +30,8 @@ module PrScore
 
     def diff(score)
       a = score.analysis
-      blank = a.raw_lines - a.noise_lines - a.mechanical_lines - a.novel_lines
       line "lines", a.raw_lines, "#{a.noise_lines} noise + #{a.moved_lines} moved + #{a.substituted_lines} substituted + " \
-                                 "#{a.repeated_lines} repeated + #{a.novel_lines} novel + #{blank} blank"
+                                 "#{a.repeated_lines} repeated + #{a.novel_lines} novel + #{a.blank_lines} blank"
       line "effective", a.effective_size, "#{a.novel_lines} novel + " \
                                           "#{@config.moved_line_weight} × #{a.moved_lines + a.repeated_lines} moved or repeated + " \
                                           "#{@config.cluster_cost} × #{a.substitutions.size} distinct edits"

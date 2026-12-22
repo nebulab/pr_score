@@ -17,10 +17,16 @@ module PrScore
   #                   include in every file): first copy counts, the rest are nearly free
   #   5. novel      – everything else, counted line by line
   class DiffAnalysis
-    Result = Data.define(
-      :raw_lines, :noise_lines, :moved_lines, :substituted_lines, :repeated_lines, :novel_lines,
-      :substitutions, :effective_size, :compression_ratio
-    ) do
+    # buckets: the lines that ended up in each step, by name. Blank lines have their own.
+    Result = Data.define(:buckets, :substitutions, :effective_size, :compression_ratio) do
+      def raw_lines = buckets.values.sum(&:size)
+      def noise_lines = buckets[:noise].size
+      def blank_lines = buckets[:blank].size
+      def moved_lines = buckets[:moved].size
+      def substituted_lines = buckets[:substituted].size
+      def repeated_lines = buckets[:repeated].size
+      def novel_lines = buckets[:novel].size
+
       def mechanical_lines = moved_lines + substituted_lines + repeated_lines
 
       def mechanical_ratio
@@ -39,11 +45,11 @@ module PrScore
 
     def call
       noise, relevant = @lines.partition { noise?(_1.file) }
-      relevant = relevant.reject { _1.text.strip.empty? }
+      blank, relevant = relevant.partition { _1.text.strip.empty? }
 
       moved, rest = split_moved(relevant)
       clusters, rest = split_substitutions(rest)
-      substituted = clusters.values.sum { _1.size * 2 }
+      substituted = clusters.values.flatten
       repeated, novel = split_repeated(rest)
 
       effective = novel.size +
@@ -51,12 +57,7 @@ module PrScore
                   clusters.size * @config.cluster_cost
 
       Result.new(
-        raw_lines: @lines.size,
-        noise_lines: noise.size,
-        moved_lines: moved.size,
-        substituted_lines: substituted,
-        repeated_lines: repeated.size,
-        novel_lines: novel.size,
+        buckets: { noise:, blank:, moved:, substituted:, repeated:, novel: },
         substitutions: clusters.transform_values(&:size).sort_by { -_2 }.to_h,
         effective_size: effective.round(2),
         compression_ratio: compression_ratio(relevant)
