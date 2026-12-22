@@ -14,6 +14,7 @@ require_relative "pr_score/git"
 #
 #   PrScore.commit("abc123").load                  # => 5.4
 #   PrScore.score("main..HEAD").complexity         # => 7.4
+#   PrScore.score("main..HEAD").final_diff.load    # => 6.1
 #
 # Without a repository, build the same objects from your own data: see Commit and Report.
 module PrScore
@@ -26,6 +27,6 @@ module PrScore
 
   # The score of a list of commits of a git repository.
   def self.score(revs, repo: Dir.pwd, config: self.config)
-    Report.new(Git.load(revs, repo: repo), config: config)
+    Report.new(Git.load(revs, repo: repo), final_diff: Git.final_diff(revs, repo: repo), config: config)
   end
 end

@@ -45,7 +45,7 @@ class ReportTest < Minitest::Test
     report = PrScore::Report.new([commit_for(novel(3))])
     assert_equal :trivial, report.grade
     h = report.to_h
-    assert_equal %i[complexity grade clarity effective_size raw_lines commits suggestions], h.keys
+    assert_equal %i[complexity grade clarity effective_size raw_lines final_diff commits suggestions], h.keys
   end
 
   def test_empty
@@ -59,5 +59,22 @@ class ReportTest < Minitest::Test
     config.body_required_above = 1
     report = PrScore::Report.new([commit_for(novel(5))], config: config)
     assert_equal 0.65, report.clarity_min
+  end
+
+  def test_final_diff_is_scored_next_to_the_commits
+    report = PrScore::Report.new([commit_for(novel(40)), commit_for(novel(40, "lib/b.rb"))], final_diff: novel(40))
+
+    assert_equal 80, report.effective_size
+    assert_equal 40, report.final_diff.effective_size
+    assert_equal report.final_diff.to_h, report.to_h[:final_diff]
+  end
+
+  def test_undone_work_is_reported
+    commits = [commit_for(novel(40)), commit_for(novel(40, "lib/b.rb"))]
+    undone = ->(final_diff) { PrScore::Report.new(commits, final_diff:).suggestions.any? { _1.include?("undo") } }
+
+    assert undone.(novel(10))
+    refute undone.(novel(70))
+    refute undone.(nil)
   end
 end

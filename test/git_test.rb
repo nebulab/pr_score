@@ -62,7 +62,41 @@ class GitTest < Minitest::Test
     end
   end
 
+  def test_final_diff_of_a_range_ignores_undone_work
+    with_repo do |repo|
+      diverge(repo)
+      repo.write("draft.rb", "d = 1\n")
+      first = repo.commit("Add draft file")
+      FileUtils.rm(File.join(repo.dir, "draft.rb"))
+      last = repo.commit("Drop draft file")
+
+      assert_equal ["feature.rb"], files_in_final_diff("main..feature", repo)
+      assert_equal ["feature.rb"], files_in_final_diff("main..", repo)
+      assert_empty files_in_final_diff([first, last], repo)
+    end
+  end
+
+  def test_final_diff_of_a_root_commit
+    with_repo do |repo|
+      repo.write("a.rb", "x = 1\n")
+
+      assert_equal ["a.rb"], files_in_final_diff(repo.commit("Add first file"), repo)
+    end
+  end
+
+  def test_commits_that_do_not_follow_each_other_have_no_final_diff
+    with_repo do |repo|
+      diverge(repo)
+
+      assert_nil PrScore::Git.final_diff(%w[main feature], repo: repo.dir)
+    end
+  end
+
   private
+
+  def files_in_final_diff(revs, repo)
+    PrScore::DiffParser.parse(PrScore::Git.final_diff(revs, repo: repo.dir)).files
+  end
 
   # main and feature each get one commit after the point where they split.
   def diverge(repo)

@@ -11,6 +11,7 @@ module PrScore
     # The rename limit is the one setting it still reads, so it is set here.
     DIFF_TREE = %w[-c core.quotePath=false diff-tree -p --root --no-commit-id --diff-merges=first-parent
                    --no-color --no-ext-diff --no-textconv -M -C -l1000 -U3].freeze
+    EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
     module_function
 
@@ -19,6 +20,31 @@ module PrScore
     def load(revs, repo: Dir.pwd)
       shas = Array(revs).flat_map { |rev| rev.include?("..") ? expand(rev, repo) : [resolve(rev, repo)] }
       shas.uniq.map { commit(_1, repo) }
+    end
+
+    # What is left to review once all the commits are applied. Work that a later commit undoes
+    # is not in it. Returns nil when the commits don't follow each other: there is no such diff.
+    def final_diff(revs, repo: Dir.pwd)
+      revs = Array(revs)
+      from, to = revs.one? && revs.first.include?("..") ? ends_of_range(revs.first, repo) : ends_of_list(revs, repo)
+      git(repo, *DIFF_TREE, from, to) if from && to
+    end
+
+    def ends_of_range(range, repo)
+      base, tip = range.split(/\.{2,3}/, 2).map { resolve(_1.empty? ? "HEAD" : _1, repo) }
+      [merge_base(base, tip, repo), tip]
+    end
+
+    def ends_of_list(revs, repo)
+      shas = revs.map { resolve(_1, repo) }
+      parents = shas.map { git(repo, "show", "-s", "--format=%P", _1).split.first }
+      [parents.first || EMPTY_TREE, shas.last] if parents.drop(1) == shas[...-1]
+    end
+
+    def merge_base(base, tip, repo)
+      git(repo, "merge-base", base, tip).strip
+    rescue Error
+      nil # no common history
     end
 
     def commit(sha, repo)

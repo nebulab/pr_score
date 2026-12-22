@@ -59,6 +59,9 @@ module PrScore
       @out.puts "PR complexity: #{report.complexity} (#{report.grade})   " \
                 "clarity: min #{report.clarity_min} / avg #{report.clarity_avg}   " \
                 "effective lines: #{report.effective_size} of #{report.raw_lines} raw"
+      if (final = report.final_diff)
+        @out.puts "Final diff: load #{final.load}   effective lines: #{final.effective_size}"
+      end
       @out.puts
       report.commit_scores.each do |cs|
         a = cs.analysis

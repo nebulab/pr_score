@@ -5,7 +5,7 @@ module PrScore
   class Config
     attr_accessor :noise_patterns, :moved_line_weight, :cluster_cost, :min_cluster_size,
                   :subject_max_length, :vague_subjects, :body_required_above,
-                  :body_wrap_at, :spread_weight, :other_commits_weight, :grades
+                  :body_wrap_at, :spread_weight, :other_commits_weight, :undone_work_below, :grades
 
     def initialize
       @noise_patterns = [
@@ -30,6 +30,8 @@ module PrScore
 
       @spread_weight = 0.15
       @other_commits_weight = 0.3
+      # Suggest a squash when the final diff is smaller than this fraction of its commits.
+      @undone_work_below = 0.5
       # Upper bounds (exclusive) of PR complexity for each grade.
       @grades = { trivial: 3, easy: 6, moderate: 9, hard: 12, very_hard: Float::INFINITY }
     end

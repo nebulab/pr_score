@@ -65,6 +65,16 @@ class GitCliTest < Minitest::Test
     end
   end
 
+  def test_cli_final_diff
+    with_repo do |repo|
+      build_feature_branch(repo)
+      out = StringIO.new
+      PrScore::CLI.new(["-C", repo.dir], out: out).run
+
+      assert_match(/^Final diff: load [\d.]+/, out.string)
+    end
+  end
+
   def test_cli_bad_rev
     with_repo do |repo|
       repo.write("a.rb", "x\n")

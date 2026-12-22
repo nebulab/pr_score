@@ -1,17 +1,21 @@
 # frozen_string_literal: true
 
 module PrScore
-  # Aggregates commit scores into a PR-level report.
+  # The score of a list of commits, such as a PR.
+  #
+  # The final diff is optional plain text, so it can come from any system. It has its own score
+  # and does not change the complexity.
   #
   # Complexity is the heaviest commit plus a fraction of the others: ten small atomic
   # commits are easier to review than one commit of the same total size, because the
   # reviewer can go through them one at a time.
   class Report
-    attr_reader :commit_scores
+    attr_reader :commit_scores, :final_diff
 
-    def initialize(commits, config: PrScore.config)
+    def initialize(commits, final_diff: nil, config: PrScore.config)
       @config = config
       @commit_scores = commits.map { CommitScore.new(_1, config: config) }
+      @final_diff = DiffScore.new(DiffParser.parse(final_diff), config: config) if final_diff
     end
 
     # Weights are summed in linear space and the log is applied once, so a single-commit
@@ -50,6 +54,10 @@ module PrScore
         end
         cs.message.issues.each { list << "#{cs.commit.short_sha}: #{_1.message}" }
       end
+      if undone_work?
+        list << "The commits add up to #{effective_size.round} effective lines but the final diff has " \
+                "#{final_diff.effective_size.round}; squash the commits that undo each other"
+      end
       list
     end
 
@@ -60,9 +68,18 @@ module PrScore
         clarity: { min: clarity_min, avg: clarity_avg },
         effective_size: effective_size,
         raw_lines: raw_lines,
+        final_diff: final_diff&.to_h,
         commits: commit_scores.map(&:to_h),
         suggestions: suggestions
       }
+    end
+
+    private
+
+    def undone_work?
+      return false unless final_diff && effective_size > @config.body_required_above
+
+      final_diff.effective_size < effective_size * @config.undone_work_below
     end
   end
 end
