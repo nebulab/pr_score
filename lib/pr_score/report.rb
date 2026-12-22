@@ -56,22 +56,26 @@ module PrScore
 
     def raw_lines = commit_scores.sum { _1.analysis.raw_lines }
 
+    # NOTE: most checks are guesses from the shape of the diff. A repeated edit can be a rename, but
+    # also boilerplate such as documentation comments. Say "looks like" and "could" for a guess, and
+    # state plainly only what is certain, such as a length.
     def suggestions
       list = []
       heaviest = commit_scores.max_by(&:load)
       if heaviest && heaviest.load >= @config.grades[:moderate]
-        list << "#{heaviest.commit.short_sha} carries most of the review load (#{heaviest.load}); consider splitting it"
+        list << "#{heaviest.commit.short_sha} looks heavy to review (load #{heaviest.load}); it could be worth splitting"
       end
       commit_scores.each do |cs|
         if cs.flags.include?(:mixed_mechanical)
-          list << "#{cs.commit.short_sha} mixes mechanical edits with #{cs.analysis.new_lines} new lines; " \
-                  "move the mechanical part to its own commit"
+          edit, count = cs.analysis.substitutions.first
+          list << "#{cs.commit.short_sha} looks like it mixes a repeated edit (#{count}× #{edit}) with " \
+                  "#{cs.analysis.new_lines} new lines; if the edit is mechanical, it could go in its own commit"
         end
         cs.message.issues.each { list << "#{cs.commit.short_sha}: #{_1.message}" }
       end
       if undone_work?
         list << "The commits add up to #{effective_size.round} effective lines but the final diff has " \
-                "#{final_diff.effective_size.round}; squash the commits that undo each other"
+                "#{final_diff.effective_size.round}; some commits could be undoing others, and squashing them could help"
       end
       message&.issues&.each { list << "Title and description: #{_1.message}" }
       list

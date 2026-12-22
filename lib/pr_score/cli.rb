@@ -101,9 +101,9 @@ module PrScore
         o.separator ""
         o.separator "How to read the scores:"
         o.separator "    complexity, load   effort to review a PR, or one commit. Lower is better."
-        o.separator "                       below 6 good, 6 to 9 acceptable, 9 or more: split it if you can"
+        o.separator "                       below 6 good, 6 to 9 acceptable, 9 or more could be worth splitting"
         o.separator "    clarity            quality of the messages, from 0 to 1. Higher is better."
-        o.separator "                       1 no problems, 0.8 or more small ones, below 0.8 rewrite the message"
+        o.separator "                       1 no problems, 0.8 or more small ones, below 0.8 it could be clearer"
       end
     end
 

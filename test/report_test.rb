@@ -23,6 +23,12 @@ class ReportTest < Minitest::Test
     assert_operator split.complexity, :<, one.complexity
   end
 
+  def test_heavy_commit_could_be_split
+    heavy = PrScore::Report.new([commit_for(novel(600), body: "Because.")])
+
+    assert_equal ["abc123 looks heavy to review (load 9.23); it could be worth splitting"], heavy.suggestions
+  end
+
   def test_spread_increases_load
     narrow = PrScore::CommitScore.new(commit_for(novel(30)))
     wide = PrScore::CommitScore.new(commit_for(%w[app/models lib/x config spec/y].map { novel(8, "#{_1}/f.rb") }.join))
@@ -38,7 +44,8 @@ class ReportTest < Minitest::Test
     report = PrScore::Report.new([commit_for(diff, body: "Rename and fix.")])
 
     assert_includes report.commit_scores.first.flags, :mixed_mechanical
-    assert(report.suggestions.any? { _1.include?("mixes mechanical edits") })
+    assert_equal ["abc123 looks like it mixes a repeated edit (40× OldName → NewName) with 30 new lines; " \
+                  "if the edit is mechanical, it could go in its own commit"], report.suggestions
   end
 
   # A rename next to new tests is still two things in one commit.
@@ -89,7 +96,7 @@ class ReportTest < Minitest::Test
 
   def test_undone_work_is_reported
     commits = [commit_for(novel(40)), commit_for(novel(40, "lib/b.rb"))]
-    undone = ->(final_diff) { PrScore::Report.new(commits, final_diff:).suggestions.any? { _1.include?("undo") } }
+    undone = ->(final_diff) { PrScore::Report.new(commits, final_diff:).suggestions.any? { _1.include?("could be undoing") } }
 
     assert undone.(novel(10))
     refute undone.(novel(70))

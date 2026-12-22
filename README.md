@@ -12,11 +12,11 @@ has to reason about, and builds every other score on top of it.
 
 ## What is a good score
 
-| Score | What it measures | Better when | Good | Acceptable | Act on it |
+| Score | What it measures | Better when | Good | Acceptable | Worth a look |
 |---|---|---|---|---|---|
-| complexity | effort to review the whole PR | **lower** | below 6 | 6 to 9 | 9 or more: split the PR, or its biggest commit |
-| load | effort to review one commit, or the final diff | **lower** | below 6 | 6 to 9 | 9 or more: split the commit |
-| clarity | how well a message explains the change, 0 to 1 | **higher** | 1 | 0.8 or more | below 0.8: rewrite the message |
+| complexity | effort to review the whole PR | **lower** | below 6 | 6 to 9 | 9 or more: it could be split, or its biggest commit could |
+| load | effort to review one commit, or the final diff | **lower** | below 6 | 6 to 9 | 9 or more: it could be split |
+| clarity | how well a message explains the change, 0 to 1 | **higher** | 1 | 0.8 or more | below 0.8: the message could be clearer |
 
 To give an idea: among the latest merged PRs, 55 of 60 in Rails and 61 of 80 in Opal have a
 complexity below 6. Only 7 of those 140 reach 9.
@@ -24,7 +24,9 @@ complexity below 6. Only 7 of those 140 reach 9.
 Each point of complexity is about twice the work, so 9 is roughly eight times 6. One line of
 new code scores 1, 30 lines about 5, 60 lines about 6, 500 lines about 9.
 
-These are starting points, not rules. A PR of 9 can be fine when the change can't be split.
+These are starting points, not rules. A PR of 9 can be fine when the change can't be split. The
+suggestions are guesses too: what looks like a mechanical edit can be boilerplate, such as
+documentation comments. That is why they say "looks like" and "could".
 
 ## Install
 
@@ -67,7 +69,7 @@ Title and description: clarity 0.65
   7496853425 load  7.41  clarity 1.00  eff  147.2  (novel 140, test 0, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
   ...
 Suggestions:
-  - Title and description: Effective change is 185 lines but there is no body explaining why
+  - Title and description: Effective change is 185 lines and there is no body; a short why could help
 ```
 
 Exit codes: `0` ok, `1` a threshold was exceeded or `--lint` found problems, `2` git/usage error.
@@ -164,7 +166,7 @@ report.grade            # => :moderate
 report.clarity_min      # => 1.0
 report.final_diff.load  # => 8.07
 report.message.clarity  # => 1.0, for the title and description
-report.suggestions      # => ["… consider splitting it", …]
+report.suggestions      # => ["… it could be worth splitting", …]
 report.to_h             # everything, JSON-friendly
 ```
 

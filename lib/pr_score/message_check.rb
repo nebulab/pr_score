@@ -38,10 +38,10 @@ module PrScore
         check(:subject_too_long, 0.15, "Subject is longer than #{@config.subject_max_length} chars") do
           @subject.sub(TRAILING_REF, "").size > @config.subject_max_length
         end,
-        check(:vague_subject, 0.4, "Subject is too vague to tell what changed") do
+        check(:vague_subject, 0.4, "Subject looks too vague to tell what changed") do
           core.match?(@config.vague_subjects) || core.split.size < 2
         end,
-        check(:not_imperative, 0.1, "Subject should use the imperative mood (\"Add\", not \"Added\")") do
+        check(:not_imperative, 0.1, "Subject could use the imperative mood (\"Add\", not \"Added\")") do
           core.match?(NON_IMPERATIVE)
         end,
         check(:trailing_period, 0.05, "Subject ends with a period") { @subject.end_with?(".") },
@@ -52,7 +52,7 @@ module PrScore
     def body_issues
       [
         check(:missing_body, 0.35,
-              "Effective change is #{@effective_size.round} lines but there is no body explaining why") do
+              "Effective change is #{@effective_size.round} lines and there is no body; a short why could help") do
           @effective_size > @config.body_required_above && @body.strip.empty?
         end
       ].compact
