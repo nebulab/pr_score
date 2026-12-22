@@ -120,6 +120,33 @@ class GitCliTest < Minitest::Test
     end
   end
 
+  def test_cli_base_and_head
+    with_repo do |repo|
+      build_feature_branch(repo)
+      subjects = ->(*args) { pr_score(repo, *args)["commits"].map { _1["subject"] } }
+
+      assert_equal ["Raise on missing users"], subjects.("--base", "main", "--head", "feature~1")
+      assert_equal ["wip"], subjects.("--base", "feature~1")
+      assert_equal ["Raise on missing users"], subjects.("--head", "feature~1")
+      assert_match(/not both/, cli_error("--base", "main", "main..feature"))
+    end
+  end
+
+  def test_cli_description_file
+    with_repo do |repo|
+      build_feature_branch(repo)
+      repo.write("empty.md", "")
+      repo.write("description.md", "Perché Stripe va in timeout.")
+      issues = ->(*args, **opts) { pr_score(repo, *args, **opts).dig("message", "message_issues").map { _1["code"] } }
+
+      assert_equal ["missing_body"], issues.("--description-file", "#{repo.dir}/empty.md", "main..feature")
+      assert_empty issues.("--description-file", "#{repo.dir}/description.md", "main..feature")
+      assert_empty issues.("--description-file", "-", "main..feature", stdin: "Stripe times out.")
+      assert_match(/No such file/, cli_error("--description-file", "nope.md", "main..feature"))
+      assert_match(/stdin/, cli_error("--description-file", "-", "-"))
+    end
+  end
+
   def test_cli_empty_stdin_is_an_error
     err = StringIO.new
     assert_equal 2, PrScore::CLI.new(["-"], stdin: StringIO.new(""), out: StringIO.new, err: err).run
@@ -137,6 +164,12 @@ class GitCliTest < Minitest::Test
   end
 
   private
+
+  def cli_error(*args)
+    err = StringIO.new
+    assert_equal 2, PrScore::CLI.new(args, stdin: StringIO.new("x"), out: StringIO.new, err: err).run
+    err.string
+  end
 
   def pr_score(repo, *args, stdin: "")
     out = StringIO.new

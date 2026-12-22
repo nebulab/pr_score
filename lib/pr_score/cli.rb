@@ -17,7 +17,9 @@ module PrScore
 
     def run
       revs = parser.parse(@argv)
-      revs = ["#{default_base}..HEAD"] if revs.empty?
+      check_conflicts(revs)
+      @options[:description] = read(@options[:description_file]) if @options[:description_file]
+      revs = [range] if revs.empty?
       report = revs == ["-"] ? score_stdin : score_revs(revs)
 
       case @options[:format]
@@ -29,19 +31,28 @@ module PrScore
       exceeded.each { @err.puts "pr_score: #{_1}" }
 
       exceeded.any? || (@options[:format] == :lint && report.suggestions.any?) ? 1 : 0
-    rescue Error, Git::Error, OptionParser::ParseError => e
+    rescue Error, Git::Error, OptionParser::ParseError, SystemCallError => e
       @err.puts "pr_score: #{e.message}"
       2
     end
 
     private
 
+    def check_conflicts(revs)
+      raise Error, "pass --base and --head, or a list of commits, not both" if revs.any? && @options.values_at(:base, :head).any?
+      raise Error, "stdin can be the commits or the description, not both" if revs == ["-"] && @options[:description_file] == "-"
+    end
+
+    def range = "#{@options[:base] || default_base}..#{@options[:head] || "HEAD"}"
+
+    def read(path) = String.new(path == "-" ? @stdin.read : File.read(path), encoding: Encoding::UTF_8).scrub
+
     def score_revs(revs) = PrScore.score(revs, **@options.slice(:repo, :title, :description))
 
     def score_commits(commits) = Report.new(commits, **@options.slice(:title, :description))
 
     def score_stdin
-      case text = String.new(@stdin.read, encoding: Encoding::UTF_8).scrub
+      case text = read("-")
       when /\A\s*\z/ then raise Error, "nothing to score on stdin"
       when /\A#{Patches::START}/ then score_commits(Patches.parse(text))
       when /\Adiff --git / then score_commits([Commit.new(sha: "diff", diff: text)])
@@ -57,8 +68,13 @@ module PrScore
         o.separator "a diff, or a list of commits, one per line (git log --oneline)."
         o.separator ""
         o.on("-C", "--repo PATH", "Repository path (default: current directory)") { @options[:repo] = _1 }
+        o.on("--base REV", "Score the commits that are not in this branch") { @options[:base] = _1 }
+        o.on("--head REV", "Score the commits of this branch (default: HEAD)") { @options[:head] = _1 }
         o.on("--title TEXT", "Also check this PR title") { @options[:title] = _1 }
         o.on("--description TEXT", "Also check this PR description") { @options[:description] = _1 }
+        o.on("--description-file PATH", "Read the PR description from a file, or from stdin with -") do
+          @options[:description_file] = _1
+        end
         o.on("--json", "Print the report as JSON") { @options[:format] = :json }
         o.on("--lint", "Print only the suggestions, and exit 1 if there are any") { @options[:format] = :lint }
         o.on("--max-complexity N", Float, "Exit 1 if PR complexity is above N") { @options[:max_complexity] = _1 }

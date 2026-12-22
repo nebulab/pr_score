@@ -25,15 +25,18 @@ Ruby ≥ 3.2, no runtime dependencies (shells out to `git`).
 ```fish
 pr_score                          # your branch: origin/HEAD..HEAD, or main..HEAD
 pr_score origin/main..my-branch
+pr_score --base main --head my-branch
 pr_score abc123 def456            # specific commits
 pr_score -C ~/code/app --json main..HEAD
 pr_score --max-complexity 10 --min-clarity 0.6   # exit 1 when over budget (CI gate)
 ```
 
-Add the PR title and description to check them too:
+Add the PR title and description to check them too. Each one is optional:
 
 ```fish
 pr_score --title "Add retry to the webhook" --description "Stripe times out." main..HEAD
+pr_score --description-file description.md main..HEAD
+pbpaste | pr_score --description-file - main..HEAD
 ```
 
 Output for a merged PR of [Opal](https://github.com/opal/opal/pull/2793), shortened. It ran with the title only, so the
@@ -70,7 +73,7 @@ With `-` it reads stdin, and recognizes three inputs:
 |---|---|---|
 | patches: commits with message and diff | `git format-patch --stdout main`, `gh pr diff 42 --patch` | no |
 | a diff, with no message to check | `git diff --cached`, `gh pr diff 42` | no |
-| commits, one per line | `git log --oneline -5`, `git rev-list main..` | yes |
+| commits, one per line | `git log --oneline --no-merges -5`, `git rev-list --no-merges main..` | yes |
 
 ```sh
 # what you are about to commit
@@ -83,6 +86,9 @@ gh pr diff 42 --patch | pr_score -
 gh pr diff 42 --patch | pr_score --lint \
   --title "$(gh pr view 42 --json title --jq .title)" \
   --description "$(gh pr view 42 --json body --jq .body)" -
+
+# a local branch, with the description of its PR
+gh pr view --json body --jq .body | pr_score --base main --description-file -
 
 # all your open PRs
 gh pr list --author @me --json number --jq '.[].number' | while read -r pr; do
