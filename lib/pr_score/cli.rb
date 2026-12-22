@@ -2,6 +2,7 @@
 
 require "json"
 require "optparse"
+require_relative "debug"
 
 module PrScore
   class CLI
@@ -18,9 +19,11 @@ module PrScore
     def run
       revs = parser.parse(@argv)
       check_conflicts(revs)
+      @debug = Debug.new(@err) if @options[:debug]
       @options[:description] = read(@options[:description_file]) if @options[:description_file]
       revs = [range] if revs.empty?
       report = revs == ["-"] ? score_stdin : score_revs(revs)
+      @debug&.report(report)
 
       case @options[:format]
       when :json then @out.puts JSON.pretty_generate(report.to_h)
@@ -49,9 +52,11 @@ module PrScore
 
     def read(path) = String.new(path == "-" ? @stdin.read : File.read(path), encoding: Encoding::UTF_8).scrub
 
-    def score_revs(revs) = PrScore.score(revs, **@options.slice(:repo, :title, :description))
+    def score_revs(revs) = PrScore.score(revs, **@options.slice(:repo, :title, :description), &debug_commit)
 
-    def score_commits(commits) = Report.new(commits, **@options.slice(:title, :description))
+    def score_commits(commits) = Report.new(commits, **@options.slice(:title, :description), &debug_commit)
+
+    def debug_commit = @debug&.method(:commit)
 
     def score_stdin
       case text = read("-")
@@ -79,6 +84,7 @@ module PrScore
         end
         o.on("--json", "Print the report as JSON") { @options[:format] = :json }
         o.on("--lint", "Print only the suggestions, and exit 1 if there are any") { @options[:format] = :lint }
+        o.on("--debug", "Explain each score on stderr, as soon as it is ready") { @options[:debug] = true }
         o.on("--max-complexity N", Float, "Exit 1 if PR complexity is above N") { @options[:max_complexity] = _1 }
         o.on("--min-clarity N", Float, "Exit 1 if any commit's clarity is below N (0..1)") { @options[:min_clarity] = _1 }
         o.on("-v", "--version") do

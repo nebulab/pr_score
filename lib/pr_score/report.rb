@@ -6,6 +6,9 @@ module PrScore
   # The final diff, title and description are optional plain text, so they can come from any
   # system. Each has its own score and none of them changes the complexity.
   #
+  # The block receives each commit score as soon as it is ready. With a lazy list of commits,
+  # that happens before the next commit is read.
+  #
   # Complexity is the heaviest commit plus a fraction of the others: ten small atomic
   # commits are easier to review than one commit of the same total size, because the
   # reviewer can go through them one at a time.
@@ -14,7 +17,9 @@ module PrScore
 
     def initialize(commits, final_diff: nil, title: nil, description: nil, config: PrScore.config)
       @config = config
-      @commit_scores = commits.map { CommitScore.new(_1, config: config) }
+      @commit_scores = commits.map { |commit|
+        CommitScore.new(commit, config: config).tap { yield _1 if block_given? }
+      }.to_a
       @final_diff = DiffScore.new(DiffParser.parse(final_diff), config: config) if final_diff
       @title = title
       @description = description

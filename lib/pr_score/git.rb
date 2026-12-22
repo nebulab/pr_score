@@ -17,9 +17,12 @@ module PrScore
 
     # Accepts SHAs, refs, or ranges ("main..HEAD"). Ranges are expanded oldest-first;
     # merge commits are skipped. "main...HEAD" means the same as "main..HEAD".
-    def load(revs, repo: Dir.pwd)
+    def load(revs, repo: Dir.pwd) = stream(revs, repo: repo).to_a
+
+    # Like load, but reads each commit only when it is needed.
+    def stream(revs, repo: Dir.pwd)
       shas = Array(revs).flat_map { |rev| rev.include?("..") ? expand(rev, repo) : [resolve(rev, repo)] }
-      shas.uniq.map { commit(_1, repo) }
+      shas.uniq.lazy.map { commit(_1, repo) }
     end
 
     # What is left to review once all the commits are applied. Work that a later commit undoes

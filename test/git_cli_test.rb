@@ -167,6 +167,39 @@ class GitCliTest < Minitest::Test
     end
   end
 
+  def test_cli_debug_explains_each_score_on_stderr
+    with_repo do |repo|
+      build_feature_branch(repo)
+      out = StringIO.new
+      err = StringIO.new
+      PrScore::CLI.new(["-C", repo.dir, "--json", "--debug", "main..feature"], out: out, err: err).run
+
+      assert_equal 2, JSON.parse(out.string)["commits"].size
+      rename, wip = sh(repo.dir, "git", "rev-list", "--reverse", "--abbrev-commit", "--abbrev=10", "main..feature").split
+      assert_equal <<~TEXT, err.string
+        #{rename} Raise on missing users
+          lines      120 = 0 noise + 0 moved + 120 substituted + 0 repeated + 0 novel + 0 blank
+          effective  2.0 = 0 novel + 0.05 × 0 moved or repeated + 2 × 1 distinct edits
+          weight     2.0 = 2.0 × (1 + 0.15 × 0 extra directories)
+          load       1.58 = log2(1 + 2.0)
+          clarity    1.0 = 1
+        #{wip} wip
+          lines      45 = 0 noise + 0 moved + 0 substituted + 0 repeated + 45 novel + 0 blank
+          effective  45.0 = 45 novel + 0.05 × 0 moved or repeated + 2 × 0 distinct edits
+          weight     45.0 = 45.0 × (1 + 0.15 × 0 extra directories)
+          load       5.52 = log2(1 + 45.0)
+          clarity    0.25 = 1 - 0.4 vague_subject - 0.35 missing_body
+        final diff
+          lines      165 = 0 noise + 0 moved + 120 substituted + 0 repeated + 45 novel + 0 blank
+          effective  47.0 = 45 novel + 0.05 × 0 moved or repeated + 2 × 1 distinct edits
+          weight     54.05 = 47.0 × (1 + 0.15 × 1 extra directories)
+          load       5.78 = log2(1 + 54.05)
+        total
+          complexity 5.54 = log2(1 + 45.0 heaviest commit + 0.3 × 2.0 other commits)
+      TEXT
+    end
+  end
+
   def test_cli_bad_rev
     with_repo do |repo|
       repo.write("a.rb", "x\n")

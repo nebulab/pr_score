@@ -65,6 +65,24 @@ nothing. For example, in a `pre-push` hook:
 pr_score --lint --max-complexity 10
 ```
 
+### Debug
+
+`--debug` explains each score with the real numbers in the formulas. Each commit is printed as
+soon as it is ready. It goes to stderr, so it works with `--json` and pipes too.
+
+```
+$ pr_score --debug main..HEAD
+7496853425 Fix the broken commands in HACKING.md
+  lines      224 = 0 noise + 8 moved + 28 substituted + 17 repeated + 140 novel + 31 blank
+  effective  147.25 = 140 novel + 0.05 × 25 moved or repeated + 2 × 3 distinct edits
+  weight     169.34 = 147.25 × (1 + 0.15 × 1 extra directories)
+  load       7.41 = log2(1 + 169.34)
+  clarity    1.0 = 1
+...
+total
+  complexity 7.54 = log2(1 + 169.34 heaviest commit + 0.3 × 52.0 other commits)
+```
+
 ### Combine it with other commands
 
 With `-` it reads stdin, and recognizes three inputs:

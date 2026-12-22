@@ -48,6 +48,14 @@ class ReportTest < Minitest::Test
     assert_equal %i[complexity grade clarity effective_size raw_lines final_diff message commits suggestions], h.keys
   end
 
+  def test_scores_arrive_one_at_a_time
+    events = []
+    commits = [1, 2].lazy.map { |n| commit_for(novel(n)).tap { events << "load #{n}" } }
+    PrScore::Report.new(commits) { events << "score #{_1.effective_size.to_i}" }
+
+    assert_equal ["load 1", "score 1", "load 2", "score 2"], events
+  end
+
   def test_empty
     report = PrScore::Report.new([])
     assert_equal 0.0, report.complexity

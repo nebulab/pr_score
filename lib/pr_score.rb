@@ -26,9 +26,10 @@ module PrScore
     CommitScore.new(Git.load(rev, repo: repo).first, config: config)
   end
 
-  # The score of a list of commits of a git repository.
-  def self.score(revs, repo: Dir.pwd, title: nil, description: nil, config: self.config)
-    Report.new(Git.load(revs, repo: repo), final_diff: Git.final_diff(revs, repo: repo),
-                                           title: title, description: description, config: config)
+  # The score of a list of commits of a git repository. The block receives each commit score
+  # as soon as it is ready.
+  def self.score(revs, repo: Dir.pwd, title: nil, description: nil, config: self.config, &)
+    Report.new(Git.stream(revs, repo: repo), final_diff: Git.final_diff(revs, repo: repo),
+                                           title: title, description: description, config: config, &)
   end
 end
