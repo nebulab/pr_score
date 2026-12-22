@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.name = "pr_score"
   spec.version = PrScore::VERSION
   spec.authors = ["Elia Schito"]
-  spec.summary = "Score a list of commits for review complexity and commit message clarity"
+  spec.summary = "Score commits and PRs for review complexity and message clarity"
   spec.description = "Computes an effective diff size that discounts noise, moved code and repeated " \
                      "mechanical edits, then scores review load per commit and per PR, plus deterministic " \
                      "commit message checks."

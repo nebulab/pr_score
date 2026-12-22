@@ -1,6 +1,10 @@
 # pr_score
 
-Scores a list of commits for **review complexity** and **commit message clarity**.
+Scores a commit, or a list of commits such as a PR, for **review complexity** and
+**message clarity**.
+
+It works on commits, diffs and plain text. It knows nothing about GitHub or any other system,
+so you can feed it from wherever your PRs live.
 
 Raw line counts lie: a 600-line rename is easier to review than 40 lines of new logic. So
 `pr_score` first computes an **effective size**, the amount of *distinct* change a reviewer
@@ -26,36 +30,60 @@ pr_score -C ~/code/app --json main..HEAD
 pr_score --max-complexity 10 --min-clarity 0.6   # exit 1 when over budget (CI gate)
 ```
 
-Output for the last 12 commits of [rack](https://github.com/rack/rack):
+Add the PR title and description to check them too:
+
+```fish
+pr_score --title "Add retry to the webhook" --description "Stripe times out." main..HEAD
+```
+
+Output for a merged PR of [Opal](https://github.com/opal/opal/pull/2793), shortened. It ran with the title only, so the
+missing description is expected:
 
 ```
-PR complexity: 8.33 (moderate)   clarity: min 0.45 / avg 0.94   effective lines: 494.1 of 684 raw
+PR complexity: 7.54 (moderate)   clarity: min 0.95 / avg 0.96   effective lines: 199.25 of 1057 raw
+Final diff: load 8.07   effective lines: 185.25
+Title and description: clarity 0.65
 
-  07de23cdef load  7.59  clarity 0.95  eff  147.2  (novel 146, moved 6, subst 0, rep 19, noise 0)  Use a RFC 9110-based parser…
-  b432304e8d load  5.39  clarity 0.45  eff   41.0  (novel 41, moved 0, subst 0, rep 0, noise 0)  Update security-triage and…
+  2d39f2a9dd load  5.13  clarity 0.95  eff   34.0  (novel 34, moved 0, subst 0, rep 0, noise 774)  Make bin/setup work…
+  7496853425 load  7.41  clarity 0.95  eff  147.2  (novel 140, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
   ...
 Suggestions:
-  - b432304e8d: Effective change is 41 lines but there is no body explaining why
+  - Title and description: Effective change is 185 lines but there is no body explaining why
 ```
 
 Exit codes: `0` ok, `1` a threshold was exceeded, `2` git/usage error.
 
 ## Library
 
+From a git repository:
+
 ```ruby
 require "pr_score"
 
-report = PrScore.score("main..HEAD", repo: "~/code/app")
-report.complexity   # => 8.33
-report.grade        # => :moderate
-report.clarity_min  # => 0.45
-report.suggestions  # => ["… consider splitting it", …]
-report.to_h         # everything, JSON-friendly
+commit = PrScore.commit("abc123", repo: "~/code/app")
+commit.load         # => 5.13
+commit.clarity      # => 0.95
 
-# Without a repo: build commits yourself (e.g. from the GitHub API)
-commit = PrScore::Commit.new(sha: "abc", subject: "Add retry", body: "", diff: unified_diff_text)
-PrScore::Report.new([commit]).complexity
+report = PrScore.score("main..HEAD", repo: "~/code/app", title: "Add retry", description: "Stripe times out.")
+report.complexity       # => 7.54, the total for the list of commits
+report.grade            # => :moderate
+report.clarity_min      # => 0.95
+report.final_diff.load  # => 8.07
+report.message.clarity  # => 1.0, for the title and description
+report.suggestions      # => ["… consider splitting it", …]
+report.to_h             # everything, JSON-friendly
 ```
+
+From your own data, without a repository. Only the commits are required:
+
+```ruby
+commits = [PrScore::Commit.new(sha: "abc", subject: "Add retry", body: "", diff: unified_diff_text)]
+
+PrScore::CommitScore.new(commits.first).load
+PrScore::Report.new(commits, final_diff: unified_diff_text, title: "Add retry", description: "…").complexity
+```
+
+Diffs are unified diffs with the usual `a/` and `b/` prefixes, as printed by `git diff`.
 
 ## How it scores
 
@@ -95,6 +123,18 @@ squashed. A single-commit PR's complexity equals that commit's load.
 
 Grades: `trivial` < 3 ≤ `easy` < 6 ≤ `moderate` < 9 ≤ `hard` < 12 ≤ `very_hard`.
 
+### Final diff
+
+The diff that is left once all the commits are applied. It has its own load, and it does not
+change the PR complexity. Compare the two:
+
+- **Final diff load above the complexity**: the commits make the PR easier to review. Read it
+  commit by commit.
+- **Final diff much smaller than the commits**: later commits undo earlier ones. Below half of
+  their effective size, the report suggests a squash.
+
+A list of commits that don't follow each other has no final diff.
+
 ### Clarity (per commit, 0..1)
 
 `1 − Σ penalties`. Conventional-commit (`feat(api):`) and ticket (`ABC-123:`) prefixes are
@@ -114,6 +154,9 @@ stripped first, and trailing refs like `(#2597)` don't count toward subject leng
 Reported as `min` (the worst commit) and `avg`, and kept separate from complexity so a
 well-written monster PR doesn't look fine.
 
+The PR title and description get the same checks, as if they were the subject and body of one
+commit with the final diff. Line wrapping is not checked there. Their clarity is separate too.
+
 ### Flags
 
 - `mixed_mechanical`: a substitution cluster next to ≥ 10 novel lines (the "rename + sneaky
@@ -127,6 +170,7 @@ PrScore.configure do |c|
   c.noise_patterns << %r{\Aapp/assets/builds/}
   c.body_required_above = 50
   c.min_cluster_size = 5
+  c.undone_work_below = 0.3
   c.grades = { easy: 5, moderate: 8, hard: 11, very_hard: Float::INFINITY }
 end
 ```
@@ -137,7 +181,6 @@ All knobs live in `PrScore::Config`.
 
 - An LLM judge for "does the body explain *why*". This is the one clarity check heuristics can't do.
 - Atomicity beyond `mixed_mechanical` (e.g. a refactor and a behavior change in one commit).
-- GitHub API loader (`PrScore::Commit` is source-agnostic, so this is a thin adapter).
 
 ## Development
 
