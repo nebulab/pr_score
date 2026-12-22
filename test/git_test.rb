@@ -34,6 +34,14 @@ class GitTest < Minitest::Test
     end
   end
 
+  def test_three_dots_leave_out_the_commits_of_the_base
+    with_repo do |repo|
+      diverge(repo)
+
+      assert_equal ["Add feature file"], PrScore::Git.load("main...feature", repo: repo.dir).map(&:subject)
+    end
+  end
+
   def test_files_and_messages_that_are_not_utf8
     with_repo do |repo|
       repo.write("latin1.rb", "y = \"caf\xE9\"\n")

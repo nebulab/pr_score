@@ -15,7 +15,7 @@ module PrScore
     module_function
 
     # Accepts SHAs, refs, or ranges ("main..HEAD"). Ranges are expanded oldest-first;
-    # merge commits are skipped.
+    # merge commits are skipped. "main...HEAD" means the same as "main..HEAD".
     def load(revs, repo: Dir.pwd)
       shas = Array(revs).flat_map { |rev| rev.include?("..") ? expand(rev, repo) : [resolve(rev, repo)] }
       shas.uniq.map { commit(_1, repo) }
@@ -28,7 +28,7 @@ module PrScore
       Commit.new(sha: full_sha, subject: subject, body: body.to_s.strip, diff: diff)
     end
 
-    def expand(range, repo) = git(repo, "rev-list", "--reverse", "--no-merges", range).split
+    def expand(range, repo) = git(repo, "rev-list", "--reverse", "--no-merges", range.sub("...", "..")).split
 
     def resolve(rev, repo) = git(repo, "rev-parse", "--verify", "#{rev}^{commit}").strip
 
