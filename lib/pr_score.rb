@@ -22,6 +22,9 @@ require_relative "pr_score/patches"
 module PrScore
   def self.load_for(weight) = Math.log2(1 + weight).round(2)
 
+  # A clarity, from 0 to 1, as text: "65%".
+  def self.percent(clarity) = format("%g%%", (clarity * 100).round(2))
+
   # The score of one commit of a git repository.
   def self.commit(rev, repo: Dir.pwd, config: self.config)
     CommitScore.new(Git.load(rev, repo: repo).first, config: config)

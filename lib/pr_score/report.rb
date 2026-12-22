@@ -63,7 +63,7 @@ module PrScore
       list = []
       heaviest = commit_scores.max_by(&:load)
       if heaviest && heaviest.load >= @config.grades[:moderate]
-        list << "#{heaviest.commit.short_sha} looks heavy to review (load #{heaviest.load}); it could be worth splitting"
+        list << "#{heaviest.commit.short_sha} looks heavy to review (complexity #{heaviest.complexity}); it could be worth splitting"
       end
       commit_scores.each do |cs|
         if cs.flags.include?(:mixed_mechanical)

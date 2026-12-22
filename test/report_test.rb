@@ -26,7 +26,7 @@ class ReportTest < Minitest::Test
   def test_heavy_commit_could_be_split
     heavy = PrScore::Report.new([commit_for(novel(600), body: "Because.")])
 
-    assert_equal ["abc123 looks heavy to review (load 9.23); it could be worth splitting"], heavy.suggestions
+    assert_equal ["abc123 looks heavy to review (complexity 9.23); it could be worth splitting"], heavy.suggestions
   end
 
   def test_spread_increases_load
