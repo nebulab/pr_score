@@ -7,6 +7,11 @@ module PrScore
   module Git
     Error = Class.new(StandardError)
 
+    # NOTE: `diff-tree` is plumbing, so the user's diff.* settings can't change the score.
+    # The rename limit is the one setting it still reads, so it is set here.
+    DIFF_TREE = %w[-c core.quotePath=false diff-tree -p --root --no-commit-id
+                   --no-color --no-ext-diff --no-textconv -M -C -l1000 -U3].freeze
+
     module_function
 
     # Accepts SHAs, refs, or ranges ("main..HEAD"). Ranges are expanded oldest-first;
@@ -19,7 +24,7 @@ module PrScore
     def commit(sha, repo)
       meta = git(repo, "show", "-s", "--format=%H%x00%s%x00%b", sha)
       full_sha, subject, body = meta.split("\0", 3)
-      diff = git(repo, "show", "--format=", "--no-color", "--no-ext-diff", "-M", "-C", "-U3", full_sha)
+      diff = git(repo, *DIFF_TREE, full_sha)
       Commit.new(sha: full_sha, subject: subject, body: body.to_s.strip, diff: diff)
     end
 

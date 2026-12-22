@@ -1,0 +1,27 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class GitTest < Minitest::Test
+  include TestRepo
+
+  def test_user_git_config_does_not_change_the_score
+    with_repo do |repo|
+      repo.write("Gemfile.lock", (1..50).map { "gem #{_1}" }.join("\n"))
+      sha = repo.commit("Add the lockfile")
+      sh(repo.dir, "git", "config", "diff.noprefix", "true")
+
+      assert_equal 50, PrScore.score(sha, repo: repo.dir).commit_scores.first.analysis.noise_lines
+    end
+  end
+
+  def test_paths_with_accents
+    with_repo do |repo|
+      sh(repo.dir, "git", "config", "core.quotePath", "true")
+      repo.write("città/a.rb", "x = 1\n")
+      commit = PrScore::Git.load(repo.commit("Add a file"), repo: repo.dir).first
+
+      assert_equal ["città/a.rb"], commit.parsed_diff.files
+    end
+  end
+end
