@@ -25,6 +25,15 @@ class GitTest < Minitest::Test
     end
   end
 
+  def test_merge_commit_is_scored_by_what_it_brings_in
+    with_repo do |repo|
+      diverge(repo)
+      sh(repo.dir, "git", "merge", "-q", "--no-ff", "main", "-m", "Merge main into feature")
+
+      assert_equal ["main.rb"], PrScore::Git.load("HEAD", repo: repo.dir).first.parsed_diff.files
+    end
+  end
+
   def test_files_and_messages_that_are_not_utf8
     with_repo do |repo|
       repo.write("latin1.rb", "y = \"caf\xE9\"\n")
@@ -33,5 +42,20 @@ class GitTest < Minitest::Test
 
       assert_equal 1, PrScore.score(sha, repo: repo.dir).commit_scores.first.analysis.novel_lines
     end
+  end
+
+  private
+
+  # main and feature each get one commit after the point where they split.
+  def diverge(repo)
+    repo.write("a.rb", "x = 1\n")
+    repo.commit("Add first file")
+    repo.branch("feature")
+    repo.write("feature.rb", "f = 1\n")
+    repo.commit("Add feature file")
+    sh(repo.dir, "git", "checkout", "-q", "main")
+    repo.write("main.rb", "m = 1\n")
+    repo.commit("Add main file")
+    sh(repo.dir, "git", "checkout", "-q", "feature")
   end
 end

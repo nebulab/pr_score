@@ -9,7 +9,7 @@ module PrScore
 
     # NOTE: `diff-tree` is plumbing, so the user's diff.* settings can't change the score.
     # The rename limit is the one setting it still reads, so it is set here.
-    DIFF_TREE = %w[-c core.quotePath=false diff-tree -p --root --no-commit-id
+    DIFF_TREE = %w[-c core.quotePath=false diff-tree -p --root --no-commit-id --diff-merges=first-parent
                    --no-color --no-ext-diff --no-textconv -M -C -l1000 -U3].freeze
 
     module_function
