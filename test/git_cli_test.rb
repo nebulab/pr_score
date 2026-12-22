@@ -153,6 +153,20 @@ class GitCliTest < Minitest::Test
     assert_match(/nothing to score/, err.string)
   end
 
+  # `pr_score | head -1` closes the pipe before the end of the output.
+  def test_cli_closed_pipe_is_not_an_error
+    with_repo do |repo|
+      build_feature_branch(repo)
+      reader, writer = IO.pipe
+      reader.close
+      writer.sync = true
+      err = StringIO.new
+
+      assert_equal 0, PrScore::CLI.new(["-C", repo.dir], out: writer, err: err).run
+      assert_empty err.string
+    end
+  end
+
   def test_cli_bad_rev
     with_repo do |repo|
       repo.write("a.rb", "x\n")

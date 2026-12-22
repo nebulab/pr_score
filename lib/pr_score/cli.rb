@@ -31,6 +31,8 @@ module PrScore
       exceeded.each { @err.puts "pr_score: #{_1}" }
 
       exceeded.any? || (@options[:format] == :lint && report.suggestions.any?) ? 1 : 0
+    rescue Errno::EPIPE
+      0 # the reader has what it needs, like `head -1`
     rescue Error, Git::Error, OptionParser::ParseError, SystemCallError => e
       @err.puts "pr_score: #{e.message}"
       2
