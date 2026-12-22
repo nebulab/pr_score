@@ -58,4 +58,21 @@ class DiffParserTest < Minitest::Test
 
     assert_equal "è vero", line.text
   end
+
+  # diff.mnemonicPrefix prints "i/" and "w/" instead of "a/" and "b/", diff.noprefix prints nothing.
+  def test_paths_with_any_prefix_setting
+    [%w[a/ b/], %w[c/ i/], %w[i/ w/], ["", ""]].each do |old, new|
+      diff = "diff --git #{old}b/x.rb #{new}b/x.rb\n--- #{old}b/x.rb\n+++ #{new}b/x.rb\n@@ -0,0 +1 @@\n+x = 1\n"
+      result = PrScore::DiffParser.parse(diff)
+
+      assert_equal [["b/x.rb"], "b/x.rb"], [result.files, result.lines.first.file], "prefixes: #{old} #{new}"
+    end
+  end
+
+  # Git ends a path with a tab when it has a space in it.
+  def test_path_with_a_space
+    diff = "diff --git a/b c.rb b/b c.rb\n--- /dev/null\n+++ b/b c.rb\t\n@@ -0,0 +1 @@\n+x = 1\n"
+
+    assert_equal "b c.rb", PrScore::DiffParser.parse(diff).lines.first.file
+  end
 end

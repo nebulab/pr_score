@@ -9,6 +9,9 @@ module PrScore
 
   # Parses `git show` / `git diff` unified output into changed lines and touched files.
   class DiffParser
+    SAME_PATHS = /\Adiff --git (.+) \1\z/ # only without prefixes: "a/x b/x" are never the same
+    PREFIXED_PATHS = %r{\Adiff --git [a-z]/(.+) [a-z]/(.+)\z}
+
     Result = Data.define(:lines, :files, :binary_files, :renamed_files)
 
     def self.parse(diff) = new(diff).parse
@@ -23,12 +26,14 @@ module PrScore
       binary = []
       renamed = []
       old_path = new_path = nil
+      prefix = nil
       hunk = -1
       in_header = false
 
       @diff.each_line(chomp: true) do |raw|
-        if (m = raw.match(/\Adiff --git a\/(.+) b\/(.+)\z/))
-          old_path, new_path = m[1], m[2]
+        if (m = raw.match(SAME_PATHS) || raw.match(PREFIXED_PATHS))
+          old_path, new_path = m[1], m[2] || m[1]
+          prefix = m[2] ? "[a-z]/" : ""
           files << new_path
           in_header = true
           next
@@ -42,9 +47,9 @@ module PrScore
 
         if in_header
           case raw
-          when /\A--- a\/(.+)\z/ then old_path = Regexp.last_match(1)
-          when /\A\+\+\+ b\/(.+)\z/ then new_path = Regexp.last_match(1)
+          when /\A--- #{prefix}(.+?)\t?\z/ then old_path = Regexp.last_match(1)
           when %r{\A\+\+\+ /dev/null\z} then new_path = old_path
+          when /\A\+\+\+ #{prefix}(.+?)\t?\z/ then new_path = Regexp.last_match(1)
           when /\Arename to (.+)\z/ then renamed << Regexp.last_match(1)
           when /\ABinary files / then binary << new_path
           end
