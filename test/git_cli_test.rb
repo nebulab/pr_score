@@ -90,6 +90,25 @@ class GitCliTest < Minitest::Test
     end
   end
 
+  def test_cli_lint_prints_only_the_problems
+    with_repo do |repo|
+      build_feature_branch(repo)
+      lint = lambda do |*args|
+        out = StringIO.new
+        err = StringIO.new
+        [PrScore::CLI.new(["-C", repo.dir, "--lint", *args], out: out, err: err).run, out.string, err.string]
+      end
+
+      code, out, = lint.("main..feature")
+      assert_equal 1, code
+      assert_equal 2, out.lines.size
+      assert(out.lines.all? { _1.start_with?(sh(repo.dir, "git", "rev-parse", "HEAD")[0, 10]) })
+
+      assert_equal [0, "", ""], lint.("feature~1")
+      assert_equal [1, "", "pr_score: complexity 1.58 is above 1.0\n"], lint.("--max-complexity", "1", "feature~1")
+    end
+  end
+
   def test_cli_empty_stdin_is_an_error
     err = StringIO.new
     assert_equal 2, PrScore::CLI.new(["-"], stdin: StringIO.new(""), out: StringIO.new, err: err).run

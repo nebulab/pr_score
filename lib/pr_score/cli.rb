@@ -20,8 +20,15 @@ module PrScore
       revs = ["#{default_base}..HEAD"] if revs.empty?
       report = revs == ["-"] ? score_stdin : score_revs(revs)
 
-      @options[:format] == :json ? @out.puts(JSON.pretty_generate(report.to_h)) : print_text(report)
-      exit_code(report)
+      case @options[:format]
+      when :json then @out.puts JSON.pretty_generate(report.to_h)
+      when :lint then report.suggestions.each { @out.puts _1 }
+      else print_text(report)
+      end
+      exceeded = exceeded_thresholds(report)
+      exceeded.each { @err.puts "pr_score: #{_1}" }
+
+      exceeded.any? || (@options[:format] == :lint && report.suggestions.any?) ? 1 : 0
     rescue Error, Git::Error, OptionParser::ParseError => e
       @err.puts "pr_score: #{e.message}"
       2
@@ -53,6 +60,7 @@ module PrScore
         o.on("--title TEXT", "Also check this PR title") { @options[:title] = _1 }
         o.on("--description TEXT", "Also check this PR description (needs --title)") { @options[:description] = _1 }
         o.on("--json", "Print the report as JSON") { @options[:format] = :json }
+        o.on("--lint", "Print only the suggestions, and exit 1 if there are any") { @options[:format] = :lint }
         o.on("--max-complexity N", Float, "Exit 1 if PR complexity is above N") { @options[:max_complexity] = _1 }
         o.on("--min-clarity N", Float, "Exit 1 if any commit's clarity is below N (0..1)") { @options[:min_clarity] = _1 }
         o.on("-v", "--version") do
@@ -70,11 +78,12 @@ module PrScore
       end || raise(Git::Error, "no main/master branch found; pass a range like base..HEAD")
     end
 
-    def exit_code(report)
-      return 1 if @options[:max_complexity] && report.complexity > @options[:max_complexity]
-      return 1 if @options[:min_clarity] && report.clarity_min < @options[:min_clarity]
-
-      0
+    def exceeded_thresholds(report)
+      max, min = @options.values_at(:max_complexity, :min_clarity)
+      [
+        ("complexity #{report.complexity} is above #{max}" if max && report.complexity > max),
+        ("clarity #{report.clarity_min} is below #{min}" if min && report.clarity_min < min)
+      ].compact
     end
 
     def print_text(report)
