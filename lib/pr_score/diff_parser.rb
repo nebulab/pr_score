@@ -14,7 +14,7 @@ module PrScore
     def self.parse(diff) = new(diff).parse
 
     def initialize(diff)
-      @diff = diff.to_s
+      @diff = String.new(diff.to_s, encoding: Encoding::UTF_8).scrub
     end
 
     def parse

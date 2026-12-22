@@ -36,7 +36,8 @@ module PrScore
       out, err, status = Open3.capture3("git", "-C", repo, *args)
       raise Error, "git #{args.join(' ')} failed: #{err.strip}" unless status.success?
 
-      out
+      # Old files and messages may not be UTF-8: keep them readable instead of failing.
+      out.force_encoding(Encoding::UTF_8).scrub
     end
   end
 end

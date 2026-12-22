@@ -51,4 +51,11 @@ class DiffParserTest < Minitest::Test
   def test_hunk_indexes
     assert_equal [0, 1], @result.lines.map(&:hunk).uniq
   end
+
+  # Net::HTTP returns bodies as binary strings.
+  def test_binary_string_becomes_utf8
+    line = PrScore::DiffParser.parse("diff --git a/a.rb b/a.rb\n@@ -0,0 +1 @@\n+è vero\n".b).lines.first
+
+    assert_equal "è vero", line.text
+  end
 end

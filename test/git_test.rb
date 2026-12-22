@@ -24,4 +24,14 @@ class GitTest < Minitest::Test
       assert_equal ["città/a.rb"], commit.parsed_diff.files
     end
   end
+
+  def test_files_and_messages_that_are_not_utf8
+    with_repo do |repo|
+      repo.write("latin1.rb", "y = \"caf\xE9\"\n")
+      sh(repo.dir, "git", "config", "i18n.commitEncoding", "UTF-8")
+      sha = repo.commit("Add caf\xE9 file")
+
+      assert_equal 1, PrScore.score(sha, repo: repo.dir).commit_scores.first.analysis.novel_lines
+    end
+  end
 end
