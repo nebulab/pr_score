@@ -23,7 +23,7 @@ Ruby ≥ 3.2, no runtime dependencies (shells out to `git`).
 ## CLI
 
 ```fish
-pr_score                          # main..HEAD (falls back to master)
+pr_score                          # your branch: origin/HEAD..HEAD, or main..HEAD
 pr_score origin/main..my-branch
 pr_score abc123 def456            # specific commits
 pr_score -C ~/code/app --json main..HEAD
@@ -51,7 +51,49 @@ Suggestions:
   - Title and description: Effective change is 185 lines but there is no body explaining why
 ```
 
-Exit codes: `0` ok, `1` a threshold was exceeded, `2` git/usage error.
+Exit codes: `0` ok, `1` a threshold was exceeded or `--lint` found problems, `2` git/usage error.
+
+### Lint
+
+`--lint` prints only the suggestions, and exits with `1` if there are any. A clean PR prints
+nothing. For example, in a `pre-push` hook:
+
+```sh
+pr_score --lint --max-complexity 10
+```
+
+### Combine it with other commands
+
+With `-` it reads stdin, and recognizes three inputs:
+
+| Input | Example | Needs the repository |
+|---|---|---|
+| patches: commits with message and diff | `git format-patch --stdout main`, `gh pr diff 42 --patch` | no |
+| a diff, with no message to check | `git diff --cached`, `gh pr diff 42` | no |
+| commits, one per line | `git log --oneline -5`, `git rev-list main..` | yes |
+
+```sh
+# what you are about to commit
+git diff --cached | pr_score -
+
+# a PR on GitHub, without a clone
+gh pr diff 42 --patch | pr_score -
+
+# the same, with title and description
+gh pr diff 42 --patch | pr_score --lint \
+  --title "$(gh pr view 42 --json title --jq .title)" \
+  --description "$(gh pr view 42 --json body --jq .body)" -
+
+# all your open PRs
+gh pr list --author @me --json number --jq '.[].number' | while read -r pr; do
+  echo "#$pr $(gh pr diff "$pr" --patch | pr_score - | head -1)"
+done
+
+# only the hard commits
+pr_score --json | jq -r '.commits[] | select(.load > 6) | "\(.load) \(.subject)"'
+```
+
+The final diff is not in the patches, so its score is there only when you score a repository.
 
 ## Library
 
@@ -83,7 +125,7 @@ PrScore::CommitScore.new(commits.first).load
 PrScore::Report.new(commits, final_diff: unified_diff_text, title: "Add retry", description: "…").complexity
 ```
 
-Diffs are unified diffs with the usual `a/` and `b/` prefixes, as printed by `git diff`.
+`PrScore::Patches.parse(text)` reads the commits from the output of `git format-patch --stdout`.
 
 ## How it scores
 
