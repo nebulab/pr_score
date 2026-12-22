@@ -49,7 +49,9 @@ class GitCliTest < Minitest::Test
       assert_equal 0, code
       assert_equal 2, JSON.parse(out.string)["commits"].size
 
-      assert_equal 1, PrScore::CLI.new(["-C", repo.dir, "--min-clarity", "0.8", "main..feature"], out: StringIO.new).run
+      err = StringIO.new
+      assert_equal 1, PrScore::CLI.new(["-C", repo.dir, "--min-clarity", "0.8", "main..feature"], out: StringIO.new, err: err).run
+      assert_equal "pr_score: clarity 25% is below 80%\n", err.string
       assert_equal 1, PrScore::CLI.new(["-C", repo.dir, "--max-complexity", "1", "main..feature"], out: StringIO.new).run
     end
   end
@@ -59,7 +61,9 @@ class GitCliTest < Minitest::Test
       build_feature_branch(repo)
       out = StringIO.new
       PrScore::CLI.new(["-C", repo.dir], out: out).run
-      assert_match(/PR complexity: [\d.]+ \(\w+, good is below 6\)   clarity: min [\d.]+ \/ avg [\d.]+ \(best is 1\)/, out.string)
+      assert_match(/^PR complexity: Easy \(5\.54\), good is below 6   message clarity: min 25%, average 63%   effective lines: /, out.string)
+      assert_match(/^  \h{10} Trivial \(1\.58\)     clarity 100%  eff    2\.0 .* Raise on missing users$/, out.string)
+      assert_match(/^  \h{10} Easy \(5\.52\)        clarity  25%  eff   45\.0 .* wip$/, out.string)
       assert_match(/1\d?× find_by → find_by!|60× find_by → find_by!/, out.string)
       assert_match(/Suggestions:/, out.string)
     end
@@ -71,8 +75,8 @@ class GitCliTest < Minitest::Test
       out = StringIO.new
       PrScore::CLI.new(["-C", repo.dir, "--title", "Update", "--description", "Because."], out: out).run
 
-      assert_match(/^Final diff: load [\d.]+/, out.string)
-      assert_match(/^Title and description: clarity 0\.6/, out.string)
+      assert_match(/^Final diff: Easy \(5\.78\)   effective lines: 47\.0$/, out.string)
+      assert_match(/^Title and description: clarity 60%$/, out.string)
     end
   end
 
@@ -181,19 +185,19 @@ class GitCliTest < Minitest::Test
           lines      120 = 0 noise + 0 moved + 120 substituted + 0 repeated + 0 test + 0 novel + 0 blank
           effective  2.0 = 0 novel + 0.5 × 0 test + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
           weight     2.0 = 2.0 × (1 + 0.15 × 0 extra directories)
-          load       1.58 = log2(1 + 2.0)
-          clarity    1.0 = 1
+          complexity 1.58 = log2(1 + 2.0)
+          clarity    100% = 100%
         #{wip} wip
           lines      45 = 0 noise + 0 moved + 0 substituted + 0 repeated + 0 test + 45 novel + 0 blank
           effective  45.0 = 45 novel + 0.5 × 0 test + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 0 distinct edits
           weight     45.0 = 45.0 × (1 + 0.15 × 0 extra directories)
-          load       5.52 = log2(1 + 45.0)
-          clarity    0.25 = 1 - 0.4 vague_subject - 0.35 missing_body
+          complexity 5.52 = log2(1 + 45.0)
+          clarity    25% = 100% - 40% vague_subject - 35% missing_body
         final diff
           lines      165 = 0 noise + 0 moved + 120 substituted + 0 repeated + 0 test + 45 novel + 0 blank
           effective  47.0 = 45 novel + 0.5 × 0 test + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
           weight     54.05 = 47.0 × (1 + 0.15 × 1 extra directories)
-          load       5.78 = log2(1 + 54.05)
+          complexity 5.78 = log2(1 + 54.05)
         total
           complexity 5.54 = log2(1 + 45.0 heaviest commit + 0.3 × 2.0 other commits)
       TEXT

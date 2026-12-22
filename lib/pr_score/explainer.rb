@@ -49,7 +49,7 @@ module PrScore
       details(score) if @level >= 2
       line "weight", score.weight.round(2), "#{a.effective_size} × " \
                                             "(1 + #{@config.spread_weight} × #{[score.spread - 1, 0].max} extra directories)"
-      line "load", score.load, "log2(1 + #{score.weight.round(2)})"
+      line "complexity", score.complexity, "log2(1 + #{score.weight.round(2)})"
     end
 
     def details(score)
@@ -90,7 +90,8 @@ module PrScore
     end
 
     def message(check)
-      line "clarity", check.clarity, ["1", *check.issues.map { "#{_1.weight} #{_1.code}" }].join(" - ")
+      penalties = check.issues.map { "#{PrScore.percent(_1.weight)} #{_1.code}" }
+      line "clarity", PrScore.percent(check.clarity), ["100%", *penalties].join(" - ")
     end
 
     def total(report)

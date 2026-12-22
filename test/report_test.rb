@@ -26,7 +26,7 @@ class ReportTest < Minitest::Test
   def test_heavy_commit_could_be_split
     heavy = PrScore::Report.new([commit_for(novel(600), body: "Because.")])
 
-    assert_equal ["abc123 looks heavy to review (load 9.23); it could be worth splitting"], heavy.suggestions
+    assert_equal ["abc123 looks heavy to review (complexity 9.23); it could be worth splitting"], heavy.suggestions
   end
 
   def test_spread_increases_load
@@ -63,6 +63,27 @@ class ReportTest < Minitest::Test
     assert_equal :trivial, report.grade
     h = report.to_h
     assert_equal %i[complexity grade clarity effective_size raw_lines final_diff message commits suggestions], h.keys
+  end
+
+  def test_every_score_has_a_grade
+    commits = [2, 10, 40, 100, 600].map { commit_for(novel(_1)) }
+    report = PrScore::Report.new(commits, final_diff: novel(10))
+
+    assert_equal %i[trivial very_easy easy moderate hard], report.commit_scores.map(&:grade)
+    assert_equal :very_easy, report.final_diff.grade
+    assert_equal "very_easy", JSON.parse(JSON.generate(report.to_h))["commits"][1]["grade"]
+  end
+
+  def test_rating_puts_the_grade_before_the_number
+    assert_equal "Very easy (3.46)", PrScore::CommitScore.new(commit_for(novel(10))).rating
+    assert_equal "Hard (9.23)", PrScore::Report.new([commit_for(novel(600))]).rating
+  end
+
+  def test_rating_without_a_grade_is_only_the_number
+    config = PrScore::Config.new
+    config.grades = { easy: 3 }
+
+    assert_equal "3.46", PrScore::CommitScore.new(commit_for(novel(10)), config: config).rating
   end
 
   def test_scores_arrive_one_at_a_time

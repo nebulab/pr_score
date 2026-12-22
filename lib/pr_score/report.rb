@@ -13,6 +13,8 @@ module PrScore
   # commits are easier to review than one commit of the same total size, because the
   # reviewer can go through them one at a time.
   class Report
+    include Graded
+
     attr_reader :commit_scores, :final_diff
 
     def initialize(commits, final_diff: nil, title: nil, description: nil, config: PrScore.config)
@@ -42,8 +44,6 @@ module PrScore
       PrScore.load_for(weights.first + @config.other_commits_weight * weights.drop(1).sum)
     end
 
-    def grade = @config.grades.find { |_, max| complexity < max }&.first
-
     def clarity_min = commit_scores.map(&:clarity).min || 1.0
 
     def clarity_avg
@@ -63,7 +63,7 @@ module PrScore
       list = []
       heaviest = commit_scores.max_by(&:load)
       if heaviest && heaviest.load >= @config.grades[:moderate]
-        list << "#{heaviest.commit.short_sha} looks heavy to review (load #{heaviest.load}); it could be worth splitting"
+        list << "#{heaviest.commit.short_sha} looks heavy to review (complexity #{heaviest.complexity}); it could be worth splitting"
       end
       commit_scores.each do |cs|
         if cs.flags.include?(:mixed_mechanical)

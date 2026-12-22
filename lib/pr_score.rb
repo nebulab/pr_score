@@ -5,6 +5,7 @@ require_relative "pr_score/config"
 require_relative "pr_score/diff_parser"
 require_relative "pr_score/diff_analysis"
 require_relative "pr_score/message_check"
+require_relative "pr_score/graded"
 require_relative "pr_score/diff_score"
 require_relative "pr_score/commit"
 require_relative "pr_score/report"
@@ -20,6 +21,9 @@ require_relative "pr_score/patches"
 # Without a repository, build the same objects from your own data: see Commit and Report.
 module PrScore
   def self.load_for(weight) = Math.log2(1 + weight).round(2)
+
+  # A clarity, from 0 to 1, as text: "65%".
+  def self.percent(clarity) = format("%g%%", (clarity * 100).round(2))
 
   # The score of one commit of a git repository.
   def self.commit(rev, repo: Dir.pwd, config: self.config)

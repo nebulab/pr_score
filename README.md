@@ -14,9 +14,19 @@ has to reason about, and builds every other score on top of it.
 
 | Score | What it measures | Better when | Good | Acceptable | Worth a look |
 |---|---|---|---|---|---|
-| complexity | effort to review the whole PR | **lower** | below 6 | 6 to 9 | 9 or more: it could be split, or its biggest commit could |
-| load | effort to review one commit, or the final diff | **lower** | below 6 | 6 to 9 | 9 or more: it could be split |
-| clarity | how well a message explains the change, 0 to 1 | **higher** | 1 | 0.8 or more | below 0.8: the message could be clearer |
+| complexity | effort to review a PR, a commit or a diff | **lower** | below 6 | 6 to 9 | 9 or more: it could be split |
+| clarity | how well a message explains the change | **higher** | 100% | 80% or more | below 80%: the message could be clearer |
+
+Each complexity has a grade, so you don't need to remember the numbers:
+
+| Grade | Complexity |
+|---|---|
+| Trivial | below 3 |
+| Very easy | 3 to 4.5 |
+| Easy | 4.5 to 6 |
+| Moderate | 6 to 9 |
+| Hard | 9 to 12 |
+| Very hard | 12 or more |
 
 To give an idea: among the latest merged PRs, 55 of 60 in Rails and 61 of 80 in Opal have a
 complexity below 6. Only 7 of those 140 reach 9.
@@ -61,12 +71,12 @@ Output for a merged PR of [Opal](https://github.com/opal/opal/pull/2793), shorte
 missing description is expected:
 
 ```
-PR complexity: 7.54 (moderate, good is below 6)   clarity: min 1.0 / avg 1.0 (best is 1)   effective lines: 199.25 of 1057 raw
-Final diff: load 8.07   effective lines: 185.25
-Title and description: clarity 0.65
+PR complexity: Moderate (7.54), good is below 6   message clarity: min 100%, average 100%   effective lines: 199.25 of 1057 raw
+Final diff: Moderate (8.07)   effective lines: 185.25
+Title and description: clarity 65%
 
-  2d39f2a9dd load  5.13  clarity 1.00  eff   34.0  (novel 34, test 0, moved 0, subst 0, rep 0, noise 774)  Make bin/setup work…
-  7496853425 load  7.41  clarity 1.00  eff  147.2  (novel 140, test 0, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
+  2d39f2a9dd Easy (5.13)        clarity 100%  eff   34.0  (novel 34, test 0, moved 0, subst 0, rep 0, noise 774)  Make bin/setup work…
+  7496853425 Moderate (7.41)    clarity 100%  eff  147.2  (novel 140, test 0, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
   ...
 Suggestions:
   - Title and description: Effective change is 185 lines and there is no body; a short why could help
@@ -106,8 +116,8 @@ $ pr_score -vv main..HEAD
              novel: 134× HACKING.md, 6× .github/PULL_REQUEST_TEMPLATE.md
              directories: .github, .
   weight     169.34 = 147.25 × (1 + 0.15 × 1 extra directories)
-  load       7.41 = log2(1 + 169.34)
-  clarity    1.0 = 1
+  complexity 7.41 = log2(1 + 169.34)
+  clarity    100% = 100%
 ...
 total
   complexity 7.54 = log2(1 + 169.34 heaviest commit + 0.3 × 52.0 other commits)
@@ -158,6 +168,8 @@ require "pr_score"
 
 commit = PrScore.commit("abc123", repo: "~/code/app")
 commit.load         # => 5.13
+commit.grade        # => :easy
+commit.rating       # => "Easy (5.13)"
 commit.clarity      # => 1.0
 
 report = PrScore.score("main..HEAD", repo: "~/code/app", title: "Add retry", description: "Stripe times out.")
@@ -199,12 +211,14 @@ Every changed line goes through this pipeline, in order:
 Blank lines are ignored. The report also includes a `compression_ratio` (deflated size ÷ raw
 size of the relevant diff) as a cheap independent repetitiveness signal.
 
-### Load
+### Commit complexity
 
 ```
-weight = effective_size × (1 + 0.15 × (dirs_touched − 1))   # dirs: two levels deep
-load   = log2(1 + weight)
+weight     = effective_size × (1 + 0.15 × (dirs_touched − 1))   # dirs: two levels deep
+complexity = log2(1 + weight)
 ```
+
+In Ruby and in the JSON it is called `load`, for cognitive load.
 
 The log means the 500th line costs less attention than the 5th.
 
@@ -216,36 +230,41 @@ complexity = log2(1 + max_weight + 0.3 × Σ other_weights)
 
 The heaviest commit counts in full and the others are discounted: a PR split into atomic
 commits can be reviewed one commit at a time, so it scores lower than the same change
-squashed. A single-commit PR's complexity equals that commit's load.
+squashed. A PR of one commit has the same complexity as the commit.
 
-Grades: `trivial` < 3 ≤ `easy` < 6 ≤ `moderate` < 9 ≤ `hard` < 12 ≤ `very_hard`.
+### Grades
+
+The PR, each commit and the final diff have a grade, on the same scale:
+
+`trivial` < 3 ≤ `very_easy` < 4.5 ≤ `easy` < 6 ≤ `moderate` < 9 ≤ `hard` < 12 ≤ `very_hard`
 
 ### Final diff
 
-The diff that is left once all the commits are applied. It has its own load, and it does not
-change the PR complexity. Compare the two:
+The diff that is left once all the commits are applied. It has its own complexity, and it does
+not change the one of the PR. Compare the two:
 
-- **Final diff load above the complexity**: the commits make the PR easier to review. Read it
+- **Final diff harder than the PR**: the commits make the PR easier to review. Read it
   commit by commit.
 - **Final diff much smaller than the commits**: later commits undo earlier ones. Below half of
   their effective size, the report suggests a squash.
 
 A list of commits that don't follow each other has no final diff.
 
-### Clarity (per commit, 0..1)
+### Clarity (per commit)
 
-`1 − Σ penalties`. Conventional-commit (`feat(api):`) and ticket (`ABC-123:`) prefixes are
-stripped first, and trailing refs like `(#2597)` don't count toward subject length.
+`100% − Σ penalties`. In Ruby, in the JSON and in `--min-clarity` it goes from 0 to 1.
+Conventional-commit (`feat(api):`) and ticket (`ABC-123:`) prefixes are stripped first, and
+trailing refs like `(#2597)` don't count toward subject length.
 
 | Check | Penalty |
 |---|---|
-| empty subject | 1.0 |
-| `fixup!` / `squash!` left in history | 0.5 |
-| vague subject (`fix`, `wip`, `update`, one word…) | 0.4 |
-| **no body although effective size > 30** | 0.35 |
-| subject > 72 chars | 0.15 |
-| not imperative (`Added`, `Fixing`) | 0.1 |
-| trailing period | 0.05 |
+| empty subject | 100% |
+| `fixup!` / `squash!` left in history | 50% |
+| vague subject (`fix`, `wip`, `update`, one word…) | 40% |
+| **no body although effective size > 30** | 35% |
+| subject > 72 chars | 15% |
+| not imperative (`Added`, `Fixing`) | 10% |
+| trailing period | 5% |
 
 Reported as `min` (the worst commit) and `avg`, and kept separate from complexity so a
 well-written monster PR doesn't look fine.
@@ -269,7 +288,7 @@ PrScore.configure do |c|
   c.body_required_above = 50
   c.min_cluster_size = 5
   c.undone_work_below = 0.3
-  c.grades = { easy: 5, moderate: 8, hard: 11, very_hard: Float::INFINITY }
+  c.grades = { trivial: 2, very_easy: 3.5, easy: 5, moderate: 8, hard: 11, very_hard: Float::INFINITY }
 end
 ```
 
