@@ -73,6 +73,7 @@ class GitTest < Minitest::Test
       assert_equal ["feature.rb"], files_in_final_diff("main..feature", repo)
       assert_equal ["feature.rb"], files_in_final_diff("main..", repo)
       assert_empty files_in_final_diff([first, last], repo)
+      assert_empty files_in_final_diff([last, first], repo), "newest first, like git log"
     end
   end
 
@@ -95,7 +96,10 @@ class GitTest < Minitest::Test
   private
 
   def files_in_final_diff(revs, repo)
-    PrScore::DiffParser.parse(PrScore::Git.final_diff(revs, repo: repo.dir)).files
+    diff = PrScore::Git.final_diff(revs, repo: repo.dir)
+    refute_nil diff
+
+    PrScore::DiffParser.parse(diff).files
   end
 
   # main and feature each get one commit after the point where they split.

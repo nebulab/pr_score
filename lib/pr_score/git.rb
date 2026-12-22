@@ -35,10 +35,12 @@ module PrScore
       [merge_base(base, tip, repo), tip]
     end
 
+    # The list can be oldest first or newest first, like the output of `git log`.
     def ends_of_list(revs, repo)
-      shas = revs.map { resolve(_1, repo) }
-      parents = shas.map { git(repo, "show", "-s", "--format=%P", _1).split.first }
-      [parents.first || EMPTY_TREE, shas.last] if parents.drop(1) == shas[...-1]
+      shas = revs.map { resolve(_1, repo) }.uniq
+      parents = shas.to_h { [_1, git(repo, "show", "-s", "--format=%P", _1).split.first] }
+      oldest_first = [shas, shas.reverse].find { |list| list.each_cons(2).all? { |a, b| parents[b] == a } }
+      [parents[oldest_first.first] || EMPTY_TREE, oldest_first.last] if oldest_first&.any?
     end
 
     def merge_base(base, tip, repo)
