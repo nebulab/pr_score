@@ -14,13 +14,15 @@ module PrScore
 
     def effective_size = analysis.effective_size
 
-    # Number of distinct directories (two levels deep) touched, ignoring noise files.
-    def spread
-      @spread ||= parsed_diff.files
-                             .reject { |f| @config.noise_patterns.any? { f.match?(_1) } }
-                             .map { |f| File.dirname(f).split("/").first(2).join("/") }
-                             .uniq.size
+    # The directories touched, two levels deep, ignoring noise files.
+    def directories
+      @directories ||= parsed_diff.files
+                                  .reject { |f| @config.noise_patterns.any? { f.match?(_1) } }
+                                  .map { |f| File.dirname(f).split("/").first(2).join("/") }
+                                  .uniq
     end
+
+    def spread = directories.size
 
     # Linear review effort: effective size scaled up by how many areas are touched.
     def weight

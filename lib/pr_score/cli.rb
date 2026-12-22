@@ -2,7 +2,7 @@
 
 require "json"
 require "optparse"
-require_relative "debug"
+require_relative "explainer"
 
 module PrScore
   class CLI
@@ -13,17 +13,19 @@ module PrScore
       @stdin = stdin
       @out = out
       @err = err
-      @options = { repo: Dir.pwd, format: :text, title: nil, description: nil, max_complexity: nil, min_clarity: nil }
+      @options = { repo: Dir.pwd, format: :text, title: nil, description: nil, max_complexity: nil, min_clarity: nil, verbosity: 0 }
     end
 
     def run
       revs = parser.parse(@argv)
+      return print_version if @options[:version]
+
       check_conflicts(revs)
-      @debug = Debug.new(@err) if @options[:debug]
+      @explainer = Explainer.new(@err, level: @options[:verbosity]) if @options[:verbosity].positive?
       @options[:description] = read(@options[:description_file]) if @options[:description_file]
       revs = [range] if revs.empty?
       report = revs == ["-"] ? score_stdin : score_revs(revs)
-      @debug&.report(report)
+      @explainer&.report(report)
 
       case @options[:format]
       when :json then @out.puts JSON.pretty_generate(report.to_h)
@@ -43,6 +45,11 @@ module PrScore
 
     private
 
+    def print_version
+      @out.puts VERSION
+      0
+    end
+
     def check_conflicts(revs)
       raise Error, "pass --base and --head, or a list of commits, not both" if revs.any? && @options.values_at(:base, :head).any?
       raise Error, "stdin can be the commits or the description, not both" if revs == ["-"] && @options[:description_file] == "-"
@@ -52,11 +59,11 @@ module PrScore
 
     def read(path) = String.new(path == "-" ? @stdin.read : File.read(path), encoding: Encoding::UTF_8).scrub
 
-    def score_revs(revs) = PrScore.score(revs, **@options.slice(:repo, :title, :description), &debug_commit)
+    def score_revs(revs) = PrScore.score(revs, **@options.slice(:repo, :title, :description), &explain_commit)
 
-    def score_commits(commits) = Report.new(commits, **@options.slice(:title, :description), &debug_commit)
+    def score_commits(commits) = Report.new(commits, **@options.slice(:title, :description), &explain_commit)
 
-    def debug_commit = @debug&.method(:commit)
+    def explain_commit = @explainer&.method(:commit)
 
     def score_stdin
       case text = read("-")
@@ -84,13 +91,13 @@ module PrScore
         end
         o.on("--json", "Print the report as JSON") { @options[:format] = :json }
         o.on("--lint", "Print only the suggestions, and exit 1 if there are any") { @options[:format] = :lint }
-        o.on("--debug", "Explain each score on stderr, as soon as it is ready") { @options[:debug] = true }
+        o.on("-v", "--verbose", "Explain each score on stderr. Repeat it for more:",
+             "  -v    the formulas, with the real numbers",
+             "  -vv   the lines, files and directories behind the numbers",
+             "  -vvv  every changed line, and how it is counted") { @options[:verbosity] += 1 }
         o.on("--max-complexity N", Float, "Exit 1 if PR complexity is above N") { @options[:max_complexity] = _1 }
         o.on("--min-clarity N", Float, "Exit 1 if any commit's clarity is below N (0..1)") { @options[:min_clarity] = _1 }
-        o.on("-v", "--version") do
-          @out.puts VERSION
-          exit 0
-        end
+        o.on("-V", "--version", "Print the version") { @options[:version] = true }
         o.separator ""
         o.separator "How to read the scores:"
         o.separator "    complexity, load   effort to review a PR, or one commit. Lower is better."

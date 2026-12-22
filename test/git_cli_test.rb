@@ -167,37 +167,86 @@ class GitCliTest < Minitest::Test
     end
   end
 
-  def test_cli_debug_explains_each_score_on_stderr
+  def test_cli_verbose_explains_each_score_on_stderr
     with_repo do |repo|
       build_feature_branch(repo)
       out = StringIO.new
       err = StringIO.new
-      PrScore::CLI.new(["-C", repo.dir, "--json", "--debug", "main..feature"], out: out, err: err).run
+      PrScore::CLI.new(["-C", repo.dir, "--json", "-v", "main..feature"], out: out, err: err).run
 
       assert_equal 2, JSON.parse(out.string)["commits"].size
       rename, wip = sh(repo.dir, "git", "rev-list", "--reverse", "--abbrev-commit", "--abbrev=10", "main..feature").split
       assert_equal <<~TEXT, err.string
         #{rename} Raise on missing users
           lines      120 = 0 noise + 0 moved + 120 substituted + 0 repeated + 0 novel + 0 blank
-          effective  2.0 = 0 novel + 0.05 × 0 moved or repeated + 2 × 1 distinct edits
+          effective  2.0 = 0 novel + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
           weight     2.0 = 2.0 × (1 + 0.15 × 0 extra directories)
           load       1.58 = log2(1 + 2.0)
           clarity    1.0 = 1
         #{wip} wip
           lines      45 = 0 noise + 0 moved + 0 substituted + 0 repeated + 45 novel + 0 blank
-          effective  45.0 = 45 novel + 0.05 × 0 moved or repeated + 2 × 0 distinct edits
+          effective  45.0 = 45 novel + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 0 distinct edits
           weight     45.0 = 45.0 × (1 + 0.15 × 0 extra directories)
           load       5.52 = log2(1 + 45.0)
           clarity    0.25 = 1 - 0.4 vague_subject - 0.35 missing_body
         final diff
           lines      165 = 0 noise + 0 moved + 120 substituted + 0 repeated + 45 novel + 0 blank
-          effective  47.0 = 45 novel + 0.05 × 0 moved or repeated + 2 × 1 distinct edits
+          effective  47.0 = 45 novel + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
           weight     54.05 = 47.0 × (1 + 0.15 × 1 extra directories)
           load       5.78 = log2(1 + 54.05)
         total
           complexity 5.54 = log2(1 + 45.0 heaviest commit + 0.3 × 2.0 other commits)
       TEXT
     end
+  end
+
+  def test_cli_more_verbose_shows_the_lines_behind_the_numbers
+    with_repo do |repo|
+      repo.write("app/a.rb", (1..4).map { "old_name(#{_1})\n" }.join + "moved = 1\n")
+      repo.commit("Add first file")
+      repo.write("app/a.rb", (1..4).map { "new_name(#{_1})\n" }.join)
+      repo.write("lib/b.rb", "moved = 1\n\n#{"end\n" * 4}novel = 1\n")
+      repo.write("Gemfile.lock", "gem\n" * 5)
+      repo.commit("Change some files")
+      explain = lambda do |flag|
+        err = StringIO.new
+        PrScore::CLI.new(["-C", repo.dir, flag, "HEAD"], out: StringIO.new, err: err).run
+        err.string
+      end
+
+      details = <<-TEXT
+             moved: 1× moved = 1
+             edits: 4× old_name → new_name
+             repeated: 3× end
+             novel: 2× lib/b.rb
+             directories: app, lib
+      TEXT
+      refute_includes explain.("-v"), "directories:"
+      assert_includes explain.("-vv"), details
+      refute_includes explain.("-vv"), "+ novel = 1"
+
+      assert_includes explain.("-vvv"), <<-TEXT
+  Gemfile.lock
+    noise        5 lines
+  app/a.rb
+    substituted  - old_name(1)
+      TEXT
+      assert_includes explain.("-vvv"), <<-TEXT
+  lib/b.rb
+    moved        + moved = 1
+    novel        + end
+    repeated     + end
+    repeated     + end
+    repeated     + end
+    novel        + novel = 1
+      TEXT
+    end
+  end
+
+  def test_cli_version
+    out = StringIO.new
+    assert_equal 0, PrScore::CLI.new(["-V"], out: out).run
+    assert_equal "#{PrScore::VERSION}\n", out.string
   end
 
   def test_cli_bad_rev
