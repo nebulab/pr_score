@@ -33,7 +33,7 @@ documentation comments. That is why they say "looks like" and "could".
 ```fish
 gem build pr_score.gemspec; and gem install pr_score-*.gem
 # or, in a Gemfile
-gem "pr_score", path: "path/to/pr_score"
+gem "pr_score", github: "nebulab/pr_score"
 ```
 
 Ruby ≥ 3.2, no runtime dependencies (shells out to `git`).
