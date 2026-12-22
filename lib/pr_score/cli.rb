@@ -134,9 +134,9 @@ module PrScore
       @out.puts
       report.commit_scores.each do |cs|
         a = cs.analysis
-        @out.puts format("  %-10s load %5.2f  clarity %.2f  eff %6.1f  (novel %d, moved %d, subst %d, rep %d, noise %d)  %s",
+        @out.puts format("  %-10s load %5.2f  clarity %.2f  eff %6.1f  (novel %d, test %d, moved %d, subst %d, rep %d, noise %d)  %s",
                          cs.commit.short_sha, cs.load, cs.clarity, cs.effective_size,
-                         a.novel_lines, a.moved_lines, a.substituted_lines, a.repeated_lines, a.noise_lines, cs.commit.subject)
+                         a.novel_lines, a.test_lines, a.moved_lines, a.substituted_lines, a.repeated_lines, a.noise_lines, cs.commit.subject)
         a.substitutions.first(3).each { |edit, n| @out.puts "               ↳ #{n}× #{edit}" }
       end
       return if report.suggestions.empty?

@@ -178,20 +178,20 @@ class GitCliTest < Minitest::Test
       rename, wip = sh(repo.dir, "git", "rev-list", "--reverse", "--abbrev-commit", "--abbrev=10", "main..feature").split
       assert_equal <<~TEXT, err.string
         #{rename} Raise on missing users
-          lines      120 = 0 noise + 0 moved + 120 substituted + 0 repeated + 0 novel + 0 blank
-          effective  2.0 = 0 novel + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
+          lines      120 = 0 noise + 0 moved + 120 substituted + 0 repeated + 0 test + 0 novel + 0 blank
+          effective  2.0 = 0 novel + 0.5 × 0 test + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
           weight     2.0 = 2.0 × (1 + 0.15 × 0 extra directories)
           load       1.58 = log2(1 + 2.0)
           clarity    1.0 = 1
         #{wip} wip
-          lines      45 = 0 noise + 0 moved + 0 substituted + 0 repeated + 45 novel + 0 blank
-          effective  45.0 = 45 novel + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 0 distinct edits
+          lines      45 = 0 noise + 0 moved + 0 substituted + 0 repeated + 0 test + 45 novel + 0 blank
+          effective  45.0 = 45 novel + 0.5 × 0 test + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 0 distinct edits
           weight     45.0 = 45.0 × (1 + 0.15 × 0 extra directories)
           load       5.52 = log2(1 + 45.0)
           clarity    0.25 = 1 - 0.4 vague_subject - 0.35 missing_body
         final diff
-          lines      165 = 0 noise + 0 moved + 120 substituted + 0 repeated + 45 novel + 0 blank
-          effective  47.0 = 45 novel + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
+          lines      165 = 0 noise + 0 moved + 120 substituted + 0 repeated + 0 test + 45 novel + 0 blank
+          effective  47.0 = 45 novel + 0.5 × 0 test + 0.05 × 0 moved + 0.05 × 0 repeated + 2 × 1 distinct edits
           weight     54.05 = 47.0 × (1 + 0.15 × 1 extra directories)
           load       5.78 = log2(1 + 54.05)
         total

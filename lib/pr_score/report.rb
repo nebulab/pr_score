@@ -64,7 +64,7 @@ module PrScore
       end
       commit_scores.each do |cs|
         if cs.flags.include?(:mixed_mechanical)
-          list << "#{cs.commit.short_sha} mixes mechanical edits with #{cs.analysis.novel_lines} novel lines; " \
+          list << "#{cs.commit.short_sha} mixes mechanical edits with #{cs.analysis.new_lines} new lines; " \
                   "move the mechanical part to its own commit"
         end
         cs.message.issues.each { list << "#{cs.commit.short_sha}: #{_1.message}" }

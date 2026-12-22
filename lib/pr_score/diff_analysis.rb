@@ -15,7 +15,8 @@ module PrScore
   #                   a cluster costs a flat amount however many lines it spans
   #   4. repeated   – the same line added/removed many times (magic comments, a new
   #                   include in every file): first copy counts, the rest are nearly free
-  #   5. novel      – everything else, counted line by line
+  #   5. test       – new lines in test files, easier to read than the code they check
+  #   6. novel      – everything else, counted line by line
   class DiffAnalysis
     # buckets: the lines that ended up in each step, by name. Blank lines have their own.
     Result = Data.define(:buckets, :substitutions, :effective_size, :compression_ratio) do
@@ -25,12 +26,15 @@ module PrScore
       def moved_lines = buckets[:moved].size
       def substituted_lines = buckets[:substituted].size
       def repeated_lines = buckets[:repeated].size
+      def test_lines = buckets[:test].size
       def novel_lines = buckets[:novel].size
+
+      def new_lines = novel_lines + test_lines
 
       def mechanical_lines = moved_lines + substituted_lines + repeated_lines
 
       def mechanical_ratio
-        relevant = mechanical_lines + novel_lines
+        relevant = mechanical_lines + new_lines
         relevant.zero? ? 0.0 : mechanical_lines.fdiv(relevant)
       end
     end
@@ -50,14 +54,16 @@ module PrScore
       moved, rest = split_moved(relevant)
       clusters, rest = split_substitutions(rest)
       substituted = clusters.values.flatten
-      repeated, novel = split_repeated(rest)
+      repeated, rest = split_repeated(rest)
+      test, novel = rest.partition { test?(_1.file) }
 
       effective = novel.size +
+                  test.size * @config.test_line_weight +
                   (moved.size + repeated.size) * @config.moved_line_weight +
                   clusters.size * @config.cluster_cost
 
       Result.new(
-        buckets: { noise:, blank:, moved:, substituted:, repeated:, novel: },
+        buckets: { noise:, blank:, moved:, substituted:, repeated:, test:, novel: },
         substitutions: clusters.transform_values(&:size).sort_by { -_2 }.to_h,
         effective_size: effective.round(2),
         compression_ratio: compression_ratio(relevant)
@@ -67,6 +73,8 @@ module PrScore
     private
 
     def noise?(file) = file && @config.noise_patterns.any? { file.match?(_1) }
+
+    def test?(file) = file && @config.test_patterns.any? { file.match?(_1) }
 
     def normalize(text) = text.strip.squeeze(" \t")
 

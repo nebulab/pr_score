@@ -18,7 +18,7 @@ has to reason about, and builds every other score on top of it.
 | load | effort to review one commit, or the final diff | **lower** | below 6 | 6 to 9 | 9 or more: split the commit |
 | clarity | how well a message explains the change, 0 to 1 | **higher** | 1 | 0.8 or more | below 0.8: rewrite the message |
 
-To give an idea: among the latest merged PRs, 54 of 60 in Rails and 56 of 80 in Opal have a
+To give an idea: among the latest merged PRs, 55 of 60 in Rails and 61 of 80 in Opal have a
 complexity below 6. Only 7 of those 140 reach 9.
 
 Each point of complexity is about twice the work, so 9 is roughly eight times 6. One line of
@@ -63,8 +63,8 @@ PR complexity: 7.54 (moderate, good is below 6)   clarity: min 1.0 / avg 1.0 (be
 Final diff: load 8.07   effective lines: 185.25
 Title and description: clarity 0.65
 
-  2d39f2a9dd load  5.13  clarity 1.00  eff   34.0  (novel 34, moved 0, subst 0, rep 0, noise 774)  Make bin/setup work…
-  7496853425 load  7.41  clarity 1.00  eff  147.2  (novel 140, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
+  2d39f2a9dd load  5.13  clarity 1.00  eff   34.0  (novel 34, test 0, moved 0, subst 0, rep 0, noise 774)  Make bin/setup work…
+  7496853425 load  7.41  clarity 1.00  eff  147.2  (novel 140, test 0, moved 8, subst 28, rep 17, noise 0)  Fix the broken…
   ...
 Suggestions:
   - Title and description: Effective change is 185 lines but there is no body explaining why
@@ -97,8 +97,8 @@ pipes too.
 ````
 $ pr_score -vv main..HEAD
 7496853425 Fix the broken commands in HACKING.md
-  lines      224 = 0 noise + 8 moved + 28 substituted + 17 repeated + 140 novel + 31 blank
-  effective  147.25 = 140 novel + 0.05 × 8 moved + 0.05 × 17 repeated + 2 × 3 distinct edits
+  lines      224 = 0 noise + 8 moved + 28 substituted + 17 repeated + 0 test + 140 novel + 31 blank
+  effective  147.25 = 140 novel + 0.5 × 0 test + 0.05 × 8 moved + 0.05 × 17 repeated + 2 × 3 distinct edits
              edits: 7× bundle exec → bin /, 4×  → console, 3×  → sh
              repeated: 8× ```sh, 6× ```, 3× Calculating -------------------------------------
              novel: 134× HACKING.md, 6× .github/PULL_REQUEST_TEMPLATE.md
@@ -191,6 +191,7 @@ Every changed line goes through this pipeline, in order:
 | moved | a deleted line that reappears as added (whitespace-insensitive): moves, re-indents | 0.05 / line |
 | substituted | -/+ pairs in a hunk differing by the **same token edit** (`find_by → find_by!`, `(a) → (a, strict: true)`), ≥ 3 occurrences | 2 per distinct edit |
 | repeated | the same line added/removed ≥ 3 times (magic comment in 300 files) | first copy 1, rest 0.05 |
+| test | new lines in test files: a `spec/`, `test/`, `tests/`, `__tests__/` or `cypress/` folder, or a name like `test_a.py`, `a_test.go`, `a.spec.ts` | 0.5 / line |
 | novel | everything else | 1 / line |
 
 Blank lines are ignored. The report also includes a `compression_ratio` (deflated size ÷ raw
@@ -252,7 +253,7 @@ commit with the final diff. Their clarity is separate too.
 
 ### Flags
 
-- `mixed_mechanical`: a substitution cluster next to ≥ 10 novel lines (the "rename + sneaky
+- `mixed_mechanical`: a substitution cluster next to ≥ 10 new lines, tests included (the "rename + sneaky
   fix" commit). Suggests splitting.
 - `binary_files`, `mostly_noise`.
 
@@ -261,6 +262,8 @@ commit with the final diff. Their clarity is separate too.
 ```ruby
 PrScore.configure do |c|
   c.noise_patterns << %r{\Aapp/assets/builds/}
+  c.test_patterns << %r{\Ae2e/}
+  c.test_line_weight = 1 # same as the other code
   c.body_required_above = 50
   c.min_cluster_size = 5
   c.undone_work_below = 0.3

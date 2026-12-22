@@ -44,10 +44,10 @@ module PrScore
     # the classic "rename + sneaky fix" commit. Moves don't count (reordering is normal).
     def mixed_mechanical?
       subst = analysis.substituted_lines
-      novel = analysis.novel_lines
-      return false if subst.zero? || novel < 10
+      added = analysis.new_lines
+      return false if subst.zero? || added < 10
 
-      subst.fdiv(subst + novel).between?(0.3, 0.95)
+      subst.fdiv(subst + added).between?(0.3, 0.95)
     end
 
     def to_h
@@ -62,6 +62,7 @@ module PrScore
           moved: analysis.moved_lines,
           substituted: analysis.substituted_lines,
           repeated: analysis.repeated_lines,
+          test: analysis.test_lines,
           novel: analysis.novel_lines
         },
         substitutions: analysis.substitutions,

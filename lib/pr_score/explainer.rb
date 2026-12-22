@@ -40,8 +40,9 @@ module PrScore
     def diff(score)
       a = score.analysis
       line "lines", a.raw_lines, "#{a.noise_lines} noise + #{a.moved_lines} moved + #{a.substituted_lines} substituted + " \
-                                 "#{a.repeated_lines} repeated + #{a.novel_lines} novel + #{a.blank_lines} blank"
+                                 "#{a.repeated_lines} repeated + #{a.test_lines} test + #{a.novel_lines} novel + #{a.blank_lines} blank"
       line "effective", a.effective_size, "#{a.novel_lines} novel + " \
+                                          "#{@config.test_line_weight} × #{a.test_lines} test + " \
                                           "#{@config.moved_line_weight} × #{a.moved_lines} moved + " \
                                           "#{@config.moved_line_weight} × #{a.repeated_lines} repeated + " \
                                           "#{@config.cluster_cost} × #{a.substitutions.size} distinct edits"
@@ -56,6 +57,7 @@ module PrScore
       examples "moved", buckets[:moved].select { _1.sign == :add }.map { _1.text.strip }.tally
       examples "edits", score.analysis.substitutions
       examples "repeated", buckets[:repeated].map { _1.text.strip }.tally
+      examples "test", buckets[:test].map(&:file).tally
       examples "novel", buckets[:novel].map(&:file).tally
       @io.puts "             directories: #{score.directories.join(", ")}" if score.directories.any?
     end

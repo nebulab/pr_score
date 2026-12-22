@@ -61,6 +61,19 @@ class DiffAnalysisTest < Minitest::Test
     assert_equal 1, r.novel_lines
   end
 
+  def test_new_lines_in_test_files_cost_half
+    lines = (1..10).map { "x#{_1} = #{_1 * 7}" }
+    tests = %w[spec/a.rb spec/models/a_spec.rb test/a.rb app/test_a.py src/test_helper.rb src/a_test.go
+               src/a.spec.ts src/a.test.js src/__tests__/a.js cypress/a.js]
+    code = %w[app/a.rb app/spec.rb app/latest_a.rb app/contest.rb lib/inspector/a.rb src/features/a.js app/testing.rb]
+
+    tests.each do |file|
+      r = analyze(unified(file, [], lines))
+      assert_equal [10, 0, 5.0], [r.test_lines, r.novel_lines, r.effective_size], file
+    end
+    code.each { assert_equal [0, 10], analyze(unified(_1, [], lines)).then { |r| [r.test_lines, r.novel_lines] }, _1 }
+  end
+
   def test_blank_lines_are_ignored
     r = analyze(unified("a.rb", [], ["", "  ", "x = 1"]))
     assert_equal 1, r.novel_lines

@@ -3,7 +3,7 @@
 module PrScore
   # All tunable thresholds and weights in one place.
   class Config
-    attr_accessor :noise_patterns, :moved_line_weight, :cluster_cost, :min_cluster_size,
+    attr_accessor :noise_patterns, :test_patterns, :test_line_weight, :moved_line_weight, :cluster_cost, :min_cluster_size,
                   :subject_max_length, :vague_subjects, :body_required_above,
                   :spread_weight, :other_commits_weight, :undone_work_below, :grades
 
@@ -19,6 +19,12 @@ module PrScore
         /\.min\.(js|css)\z/,
         /\.svg\z/
       ]
+      @test_patterns = [
+        %r{(\A|/)(spec|test|tests|__tests__|cypress)/},
+        %r{(\A|/)test_[^/]*\z},
+        /[._](spec|test|cy)\.\w+\z/
+      ]
+      @test_line_weight = 0.5
       @moved_line_weight = 0.05
       @cluster_cost = 2
       @min_cluster_size = 3

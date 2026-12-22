@@ -41,6 +41,16 @@ class ReportTest < Minitest::Test
     assert(report.suggestions.any? { _1.include?("mixes mechanical edits") })
   end
 
+  # A rename next to new tests is still two things in one commit.
+  def test_mixed_mechanical_counts_new_tests_too
+    dels = (1..40).map { "OldName.call(#{_1})" }
+    adds = (1..40).map { "NewName.call(#{_1})" }
+    score = PrScore::CommitScore.new(commit_for(unified("lib/a.rb", dels, adds) + novel(30, "spec/b_spec.rb")))
+
+    assert_includes score.flags, :mixed_mechanical
+    assert_equal 30, score.to_h[:lines][:test]
+  end
+
   def test_grade_and_to_h
     report = PrScore::Report.new([commit_for(novel(3))])
     assert_equal :trivial, report.grade
