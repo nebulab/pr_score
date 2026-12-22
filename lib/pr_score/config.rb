@@ -37,8 +37,8 @@ module PrScore
       @other_commits_weight = 0.3
       # Suggest a squash when the final diff is smaller than this fraction of its commits.
       @undone_work_below = 0.5
-      # Upper bounds (exclusive) of PR complexity for each grade.
-      @grades = { trivial: 3, easy: 6, moderate: 9, hard: 12, very_hard: Float::INFINITY }
+      # Upper bounds (exclusive) of complexity for each grade.
+      @grades = { trivial: 3, very_easy: 4.5, easy: 6, moderate: 9, hard: 12, very_hard: Float::INFINITY }
     end
   end
 

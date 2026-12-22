@@ -158,6 +158,8 @@ require "pr_score"
 
 commit = PrScore.commit("abc123", repo: "~/code/app")
 commit.load         # => 5.13
+commit.grade        # => :easy
+commit.rating       # => "Easy (5.13)"
 commit.clarity      # => 1.0
 
 report = PrScore.score("main..HEAD", repo: "~/code/app", title: "Add retry", description: "Stripe times out.")
@@ -218,7 +220,11 @@ The heaviest commit counts in full and the others are discounted: a PR split int
 commits can be reviewed one commit at a time, so it scores lower than the same change
 squashed. A single-commit PR's complexity equals that commit's load.
 
-Grades: `trivial` < 3 ≤ `easy` < 6 ≤ `moderate` < 9 ≤ `hard` < 12 ≤ `very_hard`.
+### Grades
+
+The PR, each commit and the final diff have a grade, on the same scale:
+
+`trivial` < 3 ≤ `very_easy` < 4.5 ≤ `easy` < 6 ≤ `moderate` < 9 ≤ `hard` < 12 ≤ `very_hard`
 
 ### Final diff
 

@@ -3,6 +3,8 @@
 module PrScore
   # How hard a diff is to review, wherever the diff comes from.
   class DiffScore
+    include Graded
+
     attr_reader :parsed_diff
 
     def initialize(parsed_diff, config: PrScore.config)
@@ -32,6 +34,9 @@ module PrScore
     # Cognitive load: logarithmic in weight (the 500th line costs less than the 5th).
     def load = @load ||= PrScore.load_for(weight)
 
+    # The same measure as the complexity of a PR.
+    def complexity = load
+
     def flags
       @flags ||= [].tap do |f|
         f << :mixed_mechanical if mixed_mechanical?
@@ -53,6 +58,7 @@ module PrScore
     def to_h
       {
         load: load,
+        grade: grade,
         weight: weight.round(2),
         effective_size: effective_size,
         spread: spread,
