@@ -58,7 +58,7 @@ module PrScore
         o.separator ""
         o.on("-C", "--repo PATH", "Repository path (default: current directory)") { @options[:repo] = _1 }
         o.on("--title TEXT", "Also check this PR title") { @options[:title] = _1 }
-        o.on("--description TEXT", "Also check this PR description (needs --title)") { @options[:description] = _1 }
+        o.on("--description TEXT", "Also check this PR description") { @options[:description] = _1 }
         o.on("--json", "Print the report as JSON") { @options[:format] = :json }
         o.on("--lint", "Print only the suggestions, and exit 1 if there are any") { @options[:format] = :lint }
         o.on("--max-complexity N", Float, "Exit 1 if PR complexity is above N") { @options[:max_complexity] = _1 }

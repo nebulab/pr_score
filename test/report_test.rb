@@ -78,6 +78,13 @@ class ReportTest < Minitest::Test
     refute undone.(nil)
   end
 
+  def test_description_without_title
+    commits = [commit_for(novel(40))]
+
+    assert_equal [:missing_body], PrScore::Report.new(commits, description: "").message.issues.map(&:code)
+    assert_empty PrScore::Report.new(commits, description: "Stripe times out.").message.issues
+  end
+
   def test_title_and_description
     commits = [commit_for(novel(40))]
 

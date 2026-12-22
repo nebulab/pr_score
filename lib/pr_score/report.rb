@@ -20,9 +20,9 @@ module PrScore
       @description = description
     end
 
-    # Checks on the title and description, or nil when there is no title.
+    # Checks on the title and description, or nil when neither is given.
     def message
-      return unless @title
+      return unless @title || @description
 
       @message ||= MessageCheck.new(subject: @title, body: @description,
                                     effective_size: (final_diff || self).effective_size, config: @config)

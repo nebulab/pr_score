@@ -2,11 +2,11 @@
 
 module PrScore
   # A commit to score. Build it yourself, or load it with PrScore::Git or PrScore::Patches.
-  # Without a subject it is a change that has no message yet, and the message is not checked.
+  # Without subject and body it is a change that has no message yet, and there is nothing to check.
   class Commit
     attr_reader :sha, :subject, :body, :diff
 
-    def initialize(sha:, diff:, subject: nil, body: "")
+    def initialize(sha:, diff:, subject: nil, body: nil)
       @sha = sha
       @subject = subject
       @body = body

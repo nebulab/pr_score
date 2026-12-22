@@ -2,7 +2,8 @@
 
 module PrScore
   # Deterministic checks on a commit message. Each issue carries a weight;
-  # clarity = 1 - sum(weights), floored at 0.
+  # clarity = 1 - sum(weights), floored at 0. A part that is nil is not there yet, so it is not
+  # checked. An empty body does count as missing.
   class MessageCheck
     Issue = Data.define(:code, :weight, :message)
 
@@ -13,7 +14,8 @@ module PrScore
     TRAILING_REF = /\s*\((#\d+|GHSA-[\w-]+|CVE-[\d-]+|[A-Z][A-Z0-9]+-\d+)\)\z/
 
     def initialize(subject:, body:, effective_size:, config: PrScore.config)
-      @no_message = subject.nil?
+      @checks_subject = !subject.nil?
+      @checks_body = @checks_subject || !body.nil?
       @subject = subject.to_s.strip
       @body = body.to_s.sub(/\A(\s*\n)+/, "").rstrip
       @effective_size = effective_size
@@ -21,9 +23,17 @@ module PrScore
     end
 
     def issues
-      return [] if @no_message
+      @issues ||= [*(subject_issues if @checks_subject), *(body_issues if @checks_body)]
+    end
 
-      @issues ||= [
+    def clarity = [1.0 - issues.sum(&:weight), 0.0].max.round(2)
+
+    def to_h = { clarity: clarity, message_issues: issues.map { { code: _1.code, message: _1.message } } }
+
+    private
+
+    def subject_issues
+      [
         check(:empty_subject, 1.0, "Subject is empty") { @subject.empty? },
         check(:subject_too_long, 0.15, "Subject is longer than #{@config.subject_max_length} chars") do
           @subject.sub(TRAILING_REF, "").size > @config.subject_max_length
@@ -35,19 +45,18 @@ module PrScore
           core.match?(NON_IMPERATIVE)
         end,
         check(:trailing_period, 0.05, "Subject ends with a period") { @subject.end_with?(".") },
-        check(:fixup, 0.5, "fixup!/squash! commit left in history") { @subject.match?(/\A(fixup|squash|amend)! /) },
+        check(:fixup, 0.5, "fixup!/squash! commit left in history") { @subject.match?(/\A(fixup|squash|amend)! /) }
+      ].compact
+    end
+
+    def body_issues
+      [
         check(:missing_body, 0.35,
               "Effective change is #{@effective_size.round} lines but there is no body explaining why") do
           @effective_size > @config.body_required_above && @body.strip.empty?
         end
       ].compact
     end
-
-    def clarity = [1.0 - issues.sum(&:weight), 0.0].max.round(2)
-
-    def to_h = { clarity: clarity, message_issues: issues.map { { code: _1.code, message: _1.message } } }
-
-    private
 
     # Subject without conventional-commit or ticket prefixes.
     def core = @core ||= @subject.sub(TICKET_PREFIX, "").sub(CONVENTIONAL_PREFIX, "").strip
