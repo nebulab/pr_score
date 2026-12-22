@@ -109,6 +109,17 @@ class GitCliTest < Minitest::Test
     end
   end
 
+  # A local main is often behind, and then main..HEAD has commits of other people.
+  def test_cli_default_base_is_the_remote_one
+    with_repo do |repo|
+      build_feature_branch(repo)
+      sh(repo.dir, "git", "update-ref", "refs/remotes/origin/main", "feature~1")
+      sh(repo.dir, "git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+
+      assert_equal ["wip"], pr_score(repo)["commits"].map { _1["subject"] }
+    end
+  end
+
   def test_cli_empty_stdin_is_an_error
     err = StringIO.new
     assert_equal 2, PrScore::CLI.new(["-"], stdin: StringIO.new(""), out: StringIO.new, err: err).run

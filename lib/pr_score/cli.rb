@@ -51,7 +51,7 @@ module PrScore
 
     def parser
       OptionParser.new do |o|
-        o.banner = "Usage: pr_score [options] [REV... | BASE..HEAD | -]   (default: main..HEAD)"
+        o.banner = "Usage: pr_score [options] [REV... | BASE..HEAD | -]   (default: origin/HEAD..HEAD, or main..HEAD)"
         o.separator ""
         o.separator "With - it reads stdin: patches (git format-patch --stdout, gh pr diff --patch),"
         o.separator "a diff, or a list of commits, one per line (git log --oneline)."
@@ -71,7 +71,7 @@ module PrScore
     end
 
     def default_base
-      %w[main master].find do |b|
+      %w[origin/HEAD main master].find do |b|
         Git.resolve(b, @options[:repo])
       rescue Git::Error
         false
