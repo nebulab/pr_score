@@ -75,4 +75,13 @@ class DiffParserTest < Minitest::Test
 
     assert_equal "b c.rb", PrScore::DiffParser.parse(diff).lines.first.file
   end
+
+  # By default git quotes paths that are not plain ASCII.
+  def test_quoted_path
+    path = '"b/citt\303\240/a \\"b\\".rb"'
+    diff = "diff --git #{path.sub("b/", "a/")} #{path}\n--- /dev/null\n+++ #{path}\n@@ -0,0 +1 @@\n+x = 1\n"
+    result = PrScore::DiffParser.parse(diff)
+
+    assert_equal [['città/a "b".rb'], 'città/a "b".rb'], [result.files, result.lines.first.file]
+  end
 end

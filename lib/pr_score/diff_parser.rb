@@ -12,6 +12,8 @@ module PrScore
     SAME_PATHS = /\Adiff --git (.+) \1\z/ # only without prefixes: "a/x b/x" are never the same
     PREFIXED_PATHS = %r{\Adiff --git [a-z]/(.+) [a-z]/(.+)\z}
 
+    QUOTED_PATH = /"((?:[^"\\]|\\.)*)"/
+
     Result = Data.define(:lines, :files, :binary_files, :renamed_files)
 
     def self.parse(diff) = new(diff).parse
@@ -31,6 +33,8 @@ module PrScore
       in_header = false
 
       @diff.each_line(chomp: true) do |raw|
+        raw = unquote(raw) if in_header || raw.start_with?("diff --git ")
+
         if (m = raw.match(SAME_PATHS) || raw.match(PREFIXED_PATHS))
           old_path, new_path = m[1], m[2] || m[1]
           prefix = m[2] ? "[a-z]/" : ""
@@ -65,6 +69,15 @@ module PrScore
       end
 
       Result.new(lines: lines, files: files.uniq, binary_files: binary.compact.uniq, renamed_files: renamed.uniq)
+    end
+
+    private
+
+    # Git writes "citt\303\240.rb" for città.rb.
+    def unquote(header)
+      header.gsub(QUOTED_PATH) do
+        $1.b.gsub(/\\([0-7]{3}|.)/n) { $1.size == 3 ? $1.oct.chr : $1 }.force_encoding(Encoding::UTF_8).scrub
+      end
     end
   end
 end
