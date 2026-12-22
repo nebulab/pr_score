@@ -1,0 +1,19 @@
+name: PR Score
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+  issues: write # only to create the label the first time
+
+concurrency:
+  group: pr-score-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: nebulab/pr-score-action@main
