@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 module PrScore
-  # A commit to score. Build it yourself, or load it from a repo with PrScore::Git.
+  # A commit to score. Build it yourself, or load it with PrScore::Git or PrScore::Patches.
+  # Without a subject it is a change that has no message yet, and the message is not checked.
   class Commit
     attr_reader :sha, :subject, :body, :diff
 
-    def initialize(sha:, subject:, diff:, body: "")
+    def initialize(sha:, diff:, subject: nil, body: "")
       @sha = sha
       @subject = subject
       @body = body

@@ -13,6 +13,7 @@ module PrScore
     TRAILING_REF = /\s*\((#\d+|GHSA-[\w-]+|CVE-[\d-]+|[A-Z][A-Z0-9]+-\d+)\)\z/
 
     def initialize(subject:, body:, effective_size:, config: PrScore.config)
+      @no_message = subject.nil?
       @subject = subject.to_s.strip
       @body = body.to_s.sub(/\A(\s*\n)+/, "").rstrip
       @effective_size = effective_size
@@ -20,6 +21,8 @@ module PrScore
     end
 
     def issues
+      return [] if @no_message
+
       @issues ||= [
         check(:empty_subject, 1.0, "Subject is empty") { @subject.empty? },
         check(:subject_too_long, 0.15, "Subject is longer than #{@config.subject_max_length} chars") do

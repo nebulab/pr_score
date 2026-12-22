@@ -5,8 +5,11 @@ require "optparse"
 
 module PrScore
   class CLI
-    def initialize(argv, out: $stdout, err: $stderr)
+    Error = Class.new(StandardError)
+
+    def initialize(argv, stdin: $stdin, out: $stdout, err: $stderr)
       @argv = argv.dup
+      @stdin = stdin
       @out = out
       @err = err
       @options = { repo: Dir.pwd, format: :text, title: nil, description: nil, max_complexity: nil, min_clarity: nil }
@@ -15,20 +18,37 @@ module PrScore
     def run
       revs = parser.parse(@argv)
       revs = ["#{default_base}..HEAD"] if revs.empty?
-      report = PrScore.score(revs, **@options.slice(:repo, :title, :description))
+      report = revs == ["-"] ? score_stdin : score_revs(revs)
 
       @options[:format] == :json ? @out.puts(JSON.pretty_generate(report.to_h)) : print_text(report)
       exit_code(report)
-    rescue Git::Error, OptionParser::ParseError => e
+    rescue Error, Git::Error, OptionParser::ParseError => e
       @err.puts "pr_score: #{e.message}"
       2
     end
 
     private
 
+    def score_revs(revs) = PrScore.score(revs, **@options.slice(:repo, :title, :description))
+
+    def score_commits(commits) = Report.new(commits, **@options.slice(:title, :description))
+
+    def score_stdin
+      case text = String.new(@stdin.read, encoding: Encoding::UTF_8).scrub
+      when /\A\s*\z/ then raise Error, "nothing to score on stdin"
+      when /\A#{Patches::START}/ then score_commits(Patches.parse(text))
+      when /\Adiff --git / then score_commits([Commit.new(sha: "diff", diff: text)])
+      else score_revs(text.lines.filter_map { _1.split.first })
+      end
+    end
+
     def parser
       OptionParser.new do |o|
-        o.banner = "Usage: pr_score [options] [REV... | BASE..HEAD]   (default: main..HEAD)"
+        o.banner = "Usage: pr_score [options] [REV... | BASE..HEAD | -]   (default: main..HEAD)"
+        o.separator ""
+        o.separator "With - it reads stdin: patches (git format-patch --stdout, gh pr diff --patch),"
+        o.separator "a diff, or a list of commits, one per line (git log --oneline)."
+        o.separator ""
         o.on("-C", "--repo PATH", "Repository path (default: current directory)") { @options[:repo] = _1 }
         o.on("--title TEXT", "Also check this PR title") { @options[:title] = _1 }
         o.on("--description TEXT", "Also check this PR description (needs --title)") { @options[:description] = _1 }

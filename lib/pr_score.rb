@@ -9,6 +9,7 @@ require_relative "pr_score/diff_score"
 require_relative "pr_score/commit"
 require_relative "pr_score/report"
 require_relative "pr_score/git"
+require_relative "pr_score/patches"
 
 # Scores commits, and lists of commits such as a PR, for review complexity and message clarity.
 #

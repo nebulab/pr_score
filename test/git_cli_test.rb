@@ -76,6 +76,26 @@ class GitCliTest < Minitest::Test
     end
   end
 
+  def test_cli_reads_patches_commits_or_a_diff_from_stdin
+    with_repo do |repo|
+      build_feature_branch(repo)
+      expected = pr_score(repo, "main..feature")["commits"]
+
+      assert_equal expected, pr_score(repo, "-", stdin: sh(repo.dir, "git", "format-patch", "--stdout", "main"))["commits"]
+      assert_equal expected.reverse, pr_score(repo, "-", stdin: sh(repo.dir, "git", "log", "--oneline", "main.."))["commits"]
+
+      diff = pr_score(repo, "-", stdin: sh(repo.dir, "git", "diff", "HEAD~1"))
+      assert_equal expected.last["load"], diff["complexity"]
+      assert_empty diff["suggestions"], "a diff has no message to complain about"
+    end
+  end
+
+  def test_cli_empty_stdin_is_an_error
+    err = StringIO.new
+    assert_equal 2, PrScore::CLI.new(["-"], stdin: StringIO.new(""), out: StringIO.new, err: err).run
+    assert_match(/nothing to score/, err.string)
+  end
+
   def test_cli_bad_rev
     with_repo do |repo|
       repo.write("a.rb", "x\n")
@@ -84,5 +104,13 @@ class GitCliTest < Minitest::Test
       assert_equal 2, PrScore::CLI.new(["-C", repo.dir, "nope"], out: StringIO.new, err: err).run
       assert_match(/pr_score: git/, err.string)
     end
+  end
+
+  private
+
+  def pr_score(repo, *args, stdin: "")
+    out = StringIO.new
+    PrScore::CLI.new(["-C", repo.dir, "--json", *args], stdin: StringIO.new(stdin), out: out).run
+    JSON.parse(out.string)
   end
 end
