@@ -9,13 +9,13 @@ module PrScore
       @argv = argv.dup
       @out = out
       @err = err
-      @options = { repo: Dir.pwd, format: :text, max_complexity: nil, min_clarity: nil }
+      @options = { repo: Dir.pwd, format: :text, title: nil, description: nil, max_complexity: nil, min_clarity: nil }
     end
 
     def run
       revs = parser.parse(@argv)
       revs = ["#{default_base}..HEAD"] if revs.empty?
-      report = PrScore.score(revs, repo: @options[:repo])
+      report = PrScore.score(revs, **@options.slice(:repo, :title, :description))
 
       @options[:format] == :json ? @out.puts(JSON.pretty_generate(report.to_h)) : print_text(report)
       exit_code(report)
@@ -30,6 +30,8 @@ module PrScore
       OptionParser.new do |o|
         o.banner = "Usage: pr_score [options] [REV... | BASE..HEAD]   (default: main..HEAD)"
         o.on("-C", "--repo PATH", "Repository path (default: current directory)") { @options[:repo] = _1 }
+        o.on("--title TEXT", "Also check this PR title") { @options[:title] = _1 }
+        o.on("--description TEXT", "Also check this PR description (needs --title)") { @options[:description] = _1 }
         o.on("--json", "Print the report as JSON") { @options[:format] = :json }
         o.on("--max-complexity N", Float, "Exit 1 if PR complexity is above N") { @options[:max_complexity] = _1 }
         o.on("--min-clarity N", Float, "Exit 1 if any commit's clarity is below N (0..1)") { @options[:min_clarity] = _1 }
@@ -62,6 +64,7 @@ module PrScore
       if (final = report.final_diff)
         @out.puts "Final diff: load #{final.load}   effective lines: #{final.effective_size}"
       end
+      @out.puts "Title and description: clarity #{report.message.clarity}" if report.message
       @out.puts
       report.commit_scores.each do |cs|
         a = cs.analysis

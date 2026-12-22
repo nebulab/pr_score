@@ -65,13 +65,14 @@ class GitCliTest < Minitest::Test
     end
   end
 
-  def test_cli_final_diff
+  def test_cli_title_description_and_final_diff
     with_repo do |repo|
       build_feature_branch(repo)
       out = StringIO.new
-      PrScore::CLI.new(["-C", repo.dir], out: out).run
+      PrScore::CLI.new(["-C", repo.dir, "--title", "Update", "--description", "Because."], out: out).run
 
       assert_match(/^Final diff: load [\d.]+/, out.string)
+      assert_match(/^Title and description: clarity 0\.6/, out.string)
     end
   end
 

@@ -45,7 +45,7 @@ class ReportTest < Minitest::Test
     report = PrScore::Report.new([commit_for(novel(3))])
     assert_equal :trivial, report.grade
     h = report.to_h
-    assert_equal %i[complexity grade clarity effective_size raw_lines final_diff commits suggestions], h.keys
+    assert_equal %i[complexity grade clarity effective_size raw_lines final_diff message commits suggestions], h.keys
   end
 
   def test_empty
@@ -76,5 +76,17 @@ class ReportTest < Minitest::Test
     assert undone.(novel(10))
     refute undone.(novel(70))
     refute undone.(nil)
+  end
+
+  def test_title_and_description
+    commits = [commit_for(novel(40))]
+
+    assert_nil PrScore::Report.new(commits).message
+    vague = PrScore::Report.new(commits, title: "Update")
+    assert_equal %i[vague_subject missing_body], vague.message.issues.map(&:code)
+    assert(vague.suggestions.any? { _1.start_with?("Title and description: ") })
+
+    clear = PrScore::Report.new(commits, title: "Add retry to the webhook", description: "Stripe times out. " * 20)
+    assert_equal 1.0, clear.message.clarity
   end
 end

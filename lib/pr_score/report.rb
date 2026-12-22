@@ -3,8 +3,8 @@
 module PrScore
   # The score of a list of commits, such as a PR.
   #
-  # The final diff is optional plain text, so it can come from any system. It has its own score
-  # and does not change the complexity.
+  # The final diff, title and description are optional plain text, so they can come from any
+  # system. Each has its own score and none of them changes the complexity.
   #
   # Complexity is the heaviest commit plus a fraction of the others: ten small atomic
   # commits are easier to review than one commit of the same total size, because the
@@ -12,10 +12,20 @@ module PrScore
   class Report
     attr_reader :commit_scores, :final_diff
 
-    def initialize(commits, final_diff: nil, config: PrScore.config)
+    def initialize(commits, final_diff: nil, title: nil, description: nil, config: PrScore.config)
       @config = config
       @commit_scores = commits.map { CommitScore.new(_1, config: config) }
       @final_diff = DiffScore.new(DiffParser.parse(final_diff), config: config) if final_diff
+      @title = title
+      @description = description
+    end
+
+    # Checks on the title and description, or nil when there is no title.
+    def message
+      return unless @title
+
+      @message ||= MessageCheck.new(subject: @title, body: @description,
+                                    effective_size: (final_diff || self).effective_size, config: unwrapped_config)
     end
 
     # Weights are summed in linear space and the log is applied once, so a single-commit
@@ -58,6 +68,7 @@ module PrScore
         list << "The commits add up to #{effective_size.round} effective lines but the final diff has " \
                 "#{final_diff.effective_size.round}; squash the commits that undo each other"
       end
+      message&.issues&.each { list << "Title and description: #{_1.message}" }
       list
     end
 
@@ -69,6 +80,7 @@ module PrScore
         effective_size: effective_size,
         raw_lines: raw_lines,
         final_diff: final_diff&.to_h,
+        message: message&.to_h,
         commits: commit_scores.map(&:to_h),
         suggestions: suggestions
       }
@@ -81,5 +93,8 @@ module PrScore
 
       final_diff.effective_size < effective_size * @config.undone_work_below
     end
+
+    # Descriptions are written in web forms, where nobody wraps lines by hand.
+    def unwrapped_config = @config.dup.tap { _1.body_wrap_at = Float::INFINITY }
   end
 end
